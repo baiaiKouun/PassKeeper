@@ -10,7 +10,7 @@ settings.json
 vault.pkv
 vault.pkv.bak
 vault.pkv.tmp-*
-native/mini-guard/build/
+src/native/mini-guard/build/
 .workbuddy/
 *.miora
 *.obj

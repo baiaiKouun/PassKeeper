@@ -10,7 +10,7 @@ files:
 extraResources:
   - from: build/icon.ico
     to: icon.ico
-  - from: native/mini-guard/build/Release/mini-guard.node
+  - from: src/native/mini-guard/build/Release/mini-guard.node
     to: mini-guard.node
 asar: true
 asarUnpack:

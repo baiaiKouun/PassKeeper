@@ -1,5 +1,3 @@
-// Builds the Windows-only native helpers in `native/mini-guard`.
-//
 // node-gyp normally discovers Visual Studio through `vswhere` / the VS Setup
 // COM API. On some machines the Build Tools files exist on disk while the
 // machine-wide registration is missing, so discovery fails with "Could not
@@ -57,7 +55,7 @@ if (process.argv.includes('--format')) {
   const bundled = vs && join(vs.base, 'VC', 'Tools', 'Llvm', 'x64', 'bin', 'clang-format.exe')
   const formatter = bundled && existsSync(bundled) ? bundled : 'clang-format'
   const flags = process.argv.includes('--check') ? ['--dry-run', '--Werror'] : ['-i']
-  const result = spawnSync(formatter, [...flags, 'native/mini-guard/src/miniGuard.cc'], {
+  const result = spawnSync(formatter, [...flags, 'src/native/mini-guard/src/miniGuard.cc'], {
     cwd: root,
     stdio: 'inherit'
   })
@@ -93,7 +91,7 @@ const env = {
 for (const command of ['configure', 'build']) {
   const result = spawnSync(
     process.execPath,
-    [nodeGyp, command, '--directory', 'native/mini-guard', `--msvs_version=${vs.year}`],
+    [nodeGyp, command, '--directory', 'src/native/mini-guard', `--msvs_version=${vs.year}`],
     { cwd: root, stdio: 'inherit', env }
   )
   if (result.status !== 0) process.exit(result.status ?? 1)

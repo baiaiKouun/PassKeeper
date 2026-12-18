@@ -2,7 +2,6 @@ import { app } from 'electron'
 import { createRequire } from 'node:module'
 import { join } from 'node:path'
 
-/** Native module loaded from `native/mini-guard` (or `resources/mini-guard.node` when packaged). */
 export interface MiniGuardAddon {
   /** 0 = clear, 1 = another app is fullscreen in the foreground, 2 = covered by a foreign window. */
   probe: (
@@ -23,7 +22,7 @@ let cached: MiniGuardAddon | null | undefined
 function addonPath(): string {
   return app.isPackaged
     ? join(process.resourcesPath, 'mini-guard.node')
-    : join(app.getAppPath(), 'native', 'mini-guard', 'build', 'Release', 'mini-guard.node')
+    : join(app.getAppPath(), 'src', 'native', 'mini-guard', 'build', 'Release', 'mini-guard.node')
 }
 
 /**
