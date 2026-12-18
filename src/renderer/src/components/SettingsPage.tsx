@@ -368,6 +368,85 @@ const CLOSE_OPTIONS: { value: CloseAction; label: string }[] = [
   { value: 'quit', label: '直接关闭' }
 ]
 
+interface SwitchCardProps {
+  label: string
+  checked: boolean
+  disabled?: boolean
+  onToggle: () => void
+}
+
+function SwitchCard({ label, checked, disabled, onToggle }: SwitchCardProps) {
+  const id = useId()
+  return (
+    <section className="pk-settings-card pk-settings-card-single" aria-label={label}>
+      <div className="pk-setting-row">
+        <span className="pk-setting-label" id={id}>
+          {label}
+        </span>
+        <button
+          type="button"
+          className={checked ? 'pk-switch is-on' : 'pk-switch'}
+          role="switch"
+          aria-checked={checked}
+          aria-labelledby={id}
+          disabled={disabled}
+          onClick={onToggle}
+        >
+          <span className="pk-switch-knob" aria-hidden="true" />
+        </button>
+      </div>
+    </section>
+  )
+}
+
+function AutoStartCard({ onToast }: Pick<SettingsPageProps, 'onToast'>) {
+  const [enabled, setEnabled] = useState<boolean | null>(null)
+  const [saving, setSaving] = useState(false)
+
+  useEffect(() => {
+    if (saving) return
+    let active = true
+    const refresh = async () => {
+      try {
+        const value = await window.passkeeper.getAutoStart()
+        if (active) setEnabled(value)
+      } catch {
+        if (active) {
+          setEnabled(null)
+          onToast('无法读取开机自动启动状态')
+        }
+      }
+    }
+    void refresh()
+    window.addEventListener('focus', refresh)
+    return () => {
+      active = false
+      window.removeEventListener('focus', refresh)
+    }
+  }, [onToast, saving])
+
+  const toggle = async () => {
+    if (enabled === null || saving) return
+    setSaving(true)
+    try {
+      setEnabled(await window.passkeeper.setAutoStart(!enabled))
+    } catch {
+      onToast('修改失败，请检查 Windows 启动应用设置')
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  return (
+    <SwitchCard
+      label="开机自动启动"
+      checked={enabled === true}
+      disabled={enabled === null || saving}
+      onToggle={toggle}
+    />
+  )
+}
+
 export function SettingsPage({
   settings,
   mode,
@@ -506,23 +585,12 @@ export function SettingsPage({
               ) : null}
             </section>
 
-            <section className="pk-settings-card pk-settings-card-single" aria-label="迷你界面">
-              <div className="pk-setting-row">
-                <span className="pk-setting-label" id="pk-mini-label">
-                  显示迷你界面
-                </span>
-                <button
-                  type="button"
-                  className={`pk-switch ${settings.miniWidget ? 'is-on' : ''}`}
-                  role="switch"
-                  aria-checked={settings.miniWidget}
-                  aria-labelledby="pk-mini-label"
-                  onClick={() => void onUpdateSettings({ miniWidget: !settings.miniWidget })}
-                >
-                  <span className="pk-switch-knob" aria-hidden="true" />
-                </button>
-              </div>
-            </section>
+            <SwitchCard
+              label="显示迷你界面"
+              checked={settings.miniWidget}
+              onToggle={() => void onUpdateSettings({ miniWidget: !settings.miniWidget })}
+            />
+            <AutoStartCard onToast={onToast} />
 
             <section className="pk-settings-card" aria-label="外观与行为">
               <div className="pk-setting-row">

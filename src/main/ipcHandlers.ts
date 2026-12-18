@@ -3,6 +3,7 @@ import { isAbsolute } from 'node:path'
 import type { MiniWindowManager } from './windows/miniWindow'
 import type { VaultService } from './vault/vaultService'
 import type { WindowManager } from './windows/windowManager'
+import { getAutoStart, setAutoStart } from './autoStart'
 
 async function writePasswordToClipboard(password: string): Promise<{ ok: boolean }> {
   if (typeof password !== 'string' || password.length === 0 || password.length > 1024) {
@@ -70,6 +71,14 @@ export function registerIpcHandlers(
     } catch {
       return { ok: false, error: 'COPY_FAILED' }
     }
+  })
+
+  ipcMain.handle('settings:getAutoStart', () => getAutoStart())
+  ipcMain.handle('settings:setAutoStart', (event, enabled: unknown) => {
+    if (event.sender !== windows.getWindow()?.webContents || typeof enabled !== 'boolean') {
+      throw new Error('INVALID_INPUT')
+    }
+    return setAutoStart(enabled)
   })
 
   ipcMain.handle('settings:update', async (_event, patch: unknown) => {

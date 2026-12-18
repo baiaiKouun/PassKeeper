@@ -12,6 +12,10 @@ extraResources:
     to: icon.ico
   - from: src/native/mini-guard/build/Release/mini-guard.node
     to: mini-guard.node
+compression: maximum
+electronLanguages:
+  - zh-CN
+  - en-US
 asar: true
 asarUnpack:
   - 'node_modules/@node-rs/argon2/**'
@@ -28,6 +32,7 @@ win:
         - x64
   artifactName: PassKeeper-${version}-${arch}.${ext}
 nsis:
+  differentialPackage: false
   oneClick: false
   perMachine: false
   allowToChangeInstallationDirectory: true

@@ -27,6 +27,8 @@ const api: PasskeeperApi = {
   copyPassword: (id: string) => ipcRenderer.invoke('items:copy', id),
 
   updateSettings: (patch: Partial<AppSettings>) => ipcRenderer.invoke('settings:update', patch),
+  getAutoStart: () => ipcRenderer.invoke('settings:getAutoStart'),
+  setAutoStart: (enabled) => ipcRenderer.invoke('settings:setAutoStart', enabled),
   openDataFolder: () => ipcRenderer.invoke('app:openDataFolder'),
   selectDataFolder: () => ipcRenderer.invoke('app:selectDataFolder'),
   changeDataLocation: (targetDir: string) =>

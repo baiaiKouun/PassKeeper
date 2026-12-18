@@ -29,6 +29,8 @@ export interface PasskeeperApi {
   copyPassword: (id: string) => Promise<OpResult>
 
   updateSettings: (patch: Partial<AppSettings>) => Promise<SettingsResult>
+  getAutoStart: () => Promise<boolean>
+  setAutoStart: (enabled: boolean) => Promise<boolean>
   openDataFolder: () => Promise<OpResult>
   selectDataFolder: () => Promise<SelectFolderResult>
   changeDataLocation: (targetDir: string) => Promise<OpResult>
