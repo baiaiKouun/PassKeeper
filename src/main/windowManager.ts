@@ -30,17 +30,8 @@ const TRAY_MENU_PAD_X = 12
 const TRAY_MENU_PAD_TOP = 8
 const TRAY_MENU_PAD_BOTTOM = 14
 const TRAY_MENU_GAP = 6
-// Clicking the tray icon while the popup is open blurs (hides) it right before
-// the new right-click arrives; ignore that re-open request so right-click toggles.
-const TRAY_MENU_REOPEN_GUARD_MS = 250
-// Closing the Windows tray overflow flyout can hand foreground back to the
-// previously active window for a moment right after the popup shows. Blur is
-// confirmed after this delay and focus is reclaimed briefly before closing, so
-// the menu does not flash.
-const TRAY_MENU_BLUR_DELAY_MS = 110
-const TRAY_MENU_REFOCUS_CHECK_MS = 130
-const TRAY_MENU_RECLAIM_WINDOW_MS = 450
-const TRAY_MENU_MAX_REFOCUS = 2
+const TRAY_MENU_ACTIVATE_DELAY_MS = 90
+const TRAY_MENU_BLUR_DELAY_MS = 100
 
 const WINDOW_PALETTE: Record<EffectiveTheme, WindowPalette> = {
   light: {
@@ -65,10 +56,8 @@ export class WindowManager {
   private tray: Tray | null = null
   private trayMenuWindow: BrowserWindow | null = null
   private trayMenuVisible = false
-  private trayMenuHiddenAt = 0
-  private trayMenuShownAt = 0
-  private trayMenuRefocusAttempts = 0
-  private trayMenuBlurTimer: ReturnType<typeof setTimeout> | null = null
+  private trayClickGuardUntil = 0
+  private trayMenuTimer: ReturnType<typeof setTimeout> | null = null
   private theme: EffectiveTheme = 'light'
   private overlayDimmed = false
   private closeAction: CloseAction = 'ask'
@@ -185,10 +174,9 @@ export class WindowManager {
 
   hideTrayMenu(): void {
     const win = this.trayMenuWindow
-    this.clearTrayMenuBlurTimer()
+    this.clearTrayMenuTimer()
     if (!this.trayMenuVisible) return
     this.trayMenuVisible = false
-    this.trayMenuHiddenAt = Date.now()
     if (win && !win.isDestroyed() && win.isVisible()) win.hide()
   }
 
@@ -229,11 +217,10 @@ export class WindowManager {
   prepareToQuit(): void {
     this.quitting = true
     this.closePromptPending = false
-    this.clearTrayMenuBlurTimer()
+    this.clearTrayMenuTimer()
     this.tray?.destroy()
     this.tray = null
     this.trayMenuVisible = false
-    this.trayMenuHiddenAt = 0
     if (this.trayMenuWindow && !this.trayMenuWindow.isDestroyed()) {
       this.trayMenuWindow.destroy()
     }
@@ -331,14 +318,27 @@ export class WindowManager {
     })
     this.trayMenuWindow = win
     win.setAlwaysOnTop(true, 'pop-up-menu')
-    win.on('blur', () => this.handleTrayMenuBlur())
-    win.on('focus', () => {
-      this.trayMenuRefocusAttempts = 0
-      this.clearTrayMenuBlurTimer()
+    win.on('blur', () => {
+      if (!this.trayMenuVisible || this.trayMenuWindow !== win) return
+      const rect = this.resolveTrayRect()
+      const { x, y } = screen.getCursorScreenPoint()
+      const onIcon = rect && x >= rect.x && x < rect.x + rect.width &&
+        y >= rect.y && y < rect.y + rect.height
+      this.clearTrayMenuTimer()
+      this.trayMenuTimer = setTimeout(() => {
+        this.trayMenuTimer = null
+        if (win.isDestroyed() || win.isFocused()) return
+        if (onIcon) this.trayClickGuardUntil = Date.now() + 250
+        this.hideTrayMenu()
+      }, TRAY_MENU_BLUR_DELAY_MS)
     })
-    win.on('hide', () => this.clearTrayMenuBlurTimer())
+    win.on('focus', () => this.clearTrayMenuTimer())
+    win.on('hide', () => {
+      this.clearTrayMenuTimer()
+      this.trayMenuVisible = false
+    })
     win.on('closed', () => {
-      this.clearTrayMenuBlurTimer()
+      this.clearTrayMenuTimer()
       if (this.trayMenuWindow === win) {
         this.trayMenuWindow = null
         this.trayMenuVisible = false
@@ -361,9 +361,8 @@ export class WindowManager {
       this.hideTrayMenu()
       return
     }
-    // The blur that hid the popup just before this right-click arrived belongs
-    // to the same click; ignore the immediate re-open so right-click toggles.
-    if (Date.now() - this.trayMenuHiddenAt < TRAY_MENU_REOPEN_GUARD_MS) {
+    if (Date.now() < this.trayClickGuardUntil) {
+      this.trayClickGuardUntil = 0
       return
     }
     const win = this.ensureTrayMenuWindow()
@@ -373,63 +372,24 @@ export class WindowManager {
     win.setBounds({ x: position.x, y: position.y, width: TRAY_MENU_WIDTH, height: TRAY_MENU_HEIGHT })
     this.sendTrayTheme()
     this.trayMenuVisible = true
-    this.trayMenuShownAt = Date.now()
-    this.trayMenuRefocusAttempts = 0
-    this.clearTrayMenuBlurTimer()
-    win.show()
-    this.focusTrayMenu(win)
+    this.clearTrayMenuTimer()
+    this.trayMenuTimer = setTimeout(() => {
+      this.trayMenuTimer = null
+      if (!this.trayMenuVisible || win.isDestroyed() || win.isFocused()) return
+      win.focus()
+      if (!win.isFocused()) {
+        try {
+          getMiniGuard()?.focusWindow?.(win.getNativeWindowHandle())
+        } catch {}
+      }
+    }, TRAY_MENU_ACTIVATE_DELAY_MS)
+    win.showInactive()
   }
 
-  /**
-   * The Windows tray overflow flyout closes as the popup takes focus and can
-   * briefly hand foreground back to the previously active window. Confirm
-   * blur after a short delay and reclaim focus right after opening instead of
-   * hiding immediately, so the popup does not flash. Genuine clicks outside
-   * still close it once the delay elapses.
-   */
-  private handleTrayMenuBlur(): void {
-    if (!this.trayMenuVisible) return
-    this.clearTrayMenuBlurTimer()
-    this.trayMenuBlurTimer = setTimeout(() => {
-      this.trayMenuBlurTimer = null
-      this.confirmTrayMenuBlur()
-    }, TRAY_MENU_BLUR_DELAY_MS)
-  }
-
-  private confirmTrayMenuBlur(): void {
-    const win = this.trayMenuWindow
-    if (!this.trayMenuVisible || !win || win.isDestroyed()) return
-    if (win.isFocused()) return
-    const recentlyShown = Date.now() - this.trayMenuShownAt < TRAY_MENU_RECLAIM_WINDOW_MS
-    if (recentlyShown && this.trayMenuRefocusAttempts < TRAY_MENU_MAX_REFOCUS) {
-      this.trayMenuRefocusAttempts += 1
-      win.show()
-      this.focusTrayMenu(win)
-      this.clearTrayMenuBlurTimer()
-      this.trayMenuBlurTimer = setTimeout(() => {
-        this.trayMenuBlurTimer = null
-        this.confirmTrayMenuBlur()
-      }, TRAY_MENU_REFOCUS_CHECK_MS)
-      return
-    }
-    this.hideTrayMenu()
-  }
-
-  private focusTrayMenu(win: BrowserWindow): void {
-    win.focus()
-    const guard = getMiniGuard()
-    if (!guard || typeof guard.focusWindow !== 'function') return
-    try {
-      guard.focusWindow(win.getNativeWindowHandle())
-    } catch {
-      // Ignore native failures; win.focus() already requested focus.
-    }
-  }
-
-  private clearTrayMenuBlurTimer(): void {
-    if (this.trayMenuBlurTimer === null) return
-    clearTimeout(this.trayMenuBlurTimer)
-    this.trayMenuBlurTimer = null
+  private clearTrayMenuTimer(): void {
+    if (this.trayMenuTimer === null) return
+    clearTimeout(this.trayMenuTimer)
+    this.trayMenuTimer = null
   }
 
   private resolveTrayRect(bounds?: Rectangle): Rectangle | null {
