@@ -59,11 +59,7 @@ function EyeButton({
       aria-pressed={revealed}
       onClick={() => onReveal(item.id)}
     >
-      {revealed ? (
-        <EyeOff size={18} strokeWidth={1.8} />
-      ) : (
-        <Eye size={18} strokeWidth={1.8} />
-      )}
+      {revealed ? <EyeOff size={18} strokeWidth={1.8} /> : <Eye size={18} strokeWidth={1.8} />}
     </button>
   )
 }
@@ -85,18 +81,12 @@ function MoreButton({
       </DropdownMenu.Trigger>
       <DropdownMenu.Portal>
         <DropdownMenu.Content className="pk-menu" sideOffset={6} align="end" collisionPadding={8}>
-          <DropdownMenu.Item
-            className="pk-menu-item"
-            onSelect={() => onEdit(item.id)}
-          >
+          <DropdownMenu.Item className="pk-menu-item" onSelect={() => onEdit(item.id)}>
             <Pencil size={15} strokeWidth={1.8} aria-hidden="true" />
             编辑
           </DropdownMenu.Item>
           <DropdownMenu.Separator className="pk-menu-sep" />
-          <DropdownMenu.Item
-            className="pk-menu-item is-danger"
-            onSelect={() => onDelete(item)}
-          >
+          <DropdownMenu.Item className="pk-menu-item is-danger" onSelect={() => onDelete(item)}>
             <Trash2 size={15} strokeWidth={1.8} aria-hidden="true" />
             删除
           </DropdownMenu.Item>
@@ -133,12 +123,7 @@ export function PasswordRowView({
       <div className="pk-row-actions">
         <HeartButton item={item} onFavorite={onFavorite} />
         <EyeButton item={item} revealed={revealed} onReveal={onReveal} />
-        <MoreButton
-          item={item}
-          onEdit={onEdit}
-          onDelete={onDelete}
-          onOpenChange={setMenuOpen}
-        />
+        <MoreButton item={item} onEdit={onEdit} onDelete={onDelete} onOpenChange={setMenuOpen} />
       </div>
     </div>
   )
@@ -172,12 +157,7 @@ export function PasswordCardView({
         <SecretDisplay revealed={revealed} plaintext={plaintext} onCopy={() => onCopy(item)} />
         <div className="pk-card-actions">
           <EyeButton item={item} revealed={revealed} onReveal={onReveal} />
-          <MoreButton
-            item={item}
-            onEdit={onEdit}
-            onDelete={onDelete}
-            onOpenChange={setMenuOpen}
-          />
+          <MoreButton item={item} onEdit={onEdit} onDelete={onDelete} onOpenChange={setMenuOpen} />
         </div>
       </div>
     </div>

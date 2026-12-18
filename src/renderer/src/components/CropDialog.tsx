@@ -44,7 +44,12 @@ export function CropDialog({ open, imageSrc, onCancel, onConfirm }: CropDialogPr
   }
 
   return (
-    <Dialog.Root open={open && imageSrc !== null} onOpenChange={(next) => { if (!next && !busy) onCancel() }}>
+    <Dialog.Root
+      open={open && imageSrc !== null}
+      onOpenChange={(next) => {
+        if (!next && !busy) onCancel()
+      }}
+    >
       <Dialog.Portal>
         <Dialog.Overlay className="pk-dialog-overlay pk-crop-overlay" />
         <Dialog.Content className="pk-dialog pk-crop-dialog" aria-describedby={undefined}>

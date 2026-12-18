@@ -14,9 +14,9 @@ extraResources:
     to: mini-guard.node
 asar: true
 asarUnpack:
-  - "node_modules/@node-rs/argon2/**"
-  - "node_modules/@node-rs/argon2-*/**"
-  - "**/*.node"
+  - 'node_modules/@node-rs/argon2/**'
+  - 'node_modules/@node-rs/argon2-*/**'
+  - '**/*.node'
 npmRebuild: false
 publish: null
 win:

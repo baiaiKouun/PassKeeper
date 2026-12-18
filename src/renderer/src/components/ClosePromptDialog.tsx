@@ -22,7 +22,12 @@ export function ClosePromptDialog({
   }, [open])
 
   return (
-    <Dialog.Root open={open} onOpenChange={(next) => { if (!next) onCancel() }}>
+    <Dialog.Root
+      open={open}
+      onOpenChange={(next) => {
+        if (!next) onCancel()
+      }}
+    >
       <Dialog.Portal>
         <Dialog.Overlay className="pk-dialog-overlay" />
         <Dialog.Content className="pk-dialog pk-confirm-dialog" aria-describedby={undefined}>
@@ -43,11 +48,7 @@ export function ClosePromptDialog({
               <span>不再询问</span>
             </label>
             <div className="pk-dialog-actions">
-              <button
-                type="button"
-                className="pk-btn pk-btn-ghost"
-                onClick={() => onQuit(dontAsk)}
-              >
+              <button type="button" className="pk-btn pk-btn-ghost" onClick={() => onQuit(dontAsk)}>
                 直接关闭
               </button>
               <button

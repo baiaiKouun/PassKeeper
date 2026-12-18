@@ -127,12 +127,7 @@ export function TopBar({
           </button>
         </div>
 
-        <button
-          type="button"
-          className="pk-add-btn"
-          aria-label="新增密码"
-          onClick={onAdd}
-        >
+        <button type="button" className="pk-add-btn" aria-label="新增密码" onClick={onAdd}>
           <Plus size={20} strokeWidth={2} />
         </button>
       </div>

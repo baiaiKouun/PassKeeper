@@ -34,8 +34,7 @@ function makeDpapiAdapter(): DpapiAdapter {
         return false
       }
     },
-    encrypt: async (plain: Buffer) =>
-      safeStorage.encryptStringAsync(plain.toString('base64')),
+    encrypt: async (plain: Buffer) => safeStorage.encryptStringAsync(plain.toString('base64')),
     decrypt: async (cipher: Buffer) => {
       const result = await safeStorage.decryptStringAsync(cipher)
       return Buffer.from(result.result, 'base64')

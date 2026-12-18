@@ -1,7 +1,11 @@
 import { useCallback, useEffect, useState, type ChangeEvent, type FormEvent } from 'react'
 import { Dialog } from 'radix-ui'
 import { Eye, EyeOff, ImagePlus, X } from 'lucide-react'
-import { isValidIconDataUrl, type VaultItemFull, type VaultItemInput } from '../../../shared/contracts'
+import {
+  isValidIconDataUrl,
+  type VaultItemFull,
+  type VaultItemInput
+} from '../../../shared/contracts'
 import { CropDialog } from './CropDialog'
 
 interface AddDialogProps {
@@ -104,12 +108,19 @@ export function AddDialog({ open, initial, onOpenChange, onSave }: AddDialogProp
 
   return (
     <>
-      <Dialog.Root open={open} onOpenChange={(next) => { if (!saving) onOpenChange(next) }}>
+      <Dialog.Root
+        open={open}
+        onOpenChange={(next) => {
+          if (!saving) onOpenChange(next)
+        }}
+      >
         <Dialog.Portal>
           <Dialog.Overlay className="pk-dialog-overlay" />
           <Dialog.Content className="pk-dialog pk-dialog-form" aria-describedby={undefined}>
             <div className="pk-dialog-head">
-              <Dialog.Title className="pk-dialog-title">{isEdit ? '编辑密码' : '新增密码'}</Dialog.Title>
+              <Dialog.Title className="pk-dialog-title">
+                {isEdit ? '编辑密码' : '新增密码'}
+              </Dialog.Title>
               <Dialog.Close asChild>
                 <button type="button" className="pk-icon-btn" aria-label="关闭">
                   <X size={17} strokeWidth={1.9} />
@@ -134,11 +145,7 @@ export function AddDialog({ open, initial, onOpenChange, onSave }: AddDialogProp
                 <div className="pk-form-icon-meta">
                   <span className="pk-form-icon-label">图标（可选）</span>
                   {icon ? (
-                    <button
-                      type="button"
-                      className="pk-link-btn"
-                      onClick={() => setIcon(null)}
-                    >
+                    <button type="button" className="pk-link-btn" onClick={() => setIcon(null)}>
                       移除图标
                     </button>
                   ) : null}

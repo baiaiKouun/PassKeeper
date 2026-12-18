@@ -44,7 +44,9 @@ export function UnlockScreen({ onUnlock }: UnlockScreenProps) {
     setBusy(false)
     if (!result.ok) {
       if (result.error === 'CORRUPT') {
-        setError('无法解密密码库，请确认登录密码是否正确；如果文件损坏，请检查数据文件夹中的 vault.pkv。')
+        setError(
+          '无法解密密码库，请确认登录密码是否正确；如果文件损坏，请检查数据文件夹中的 vault.pkv。'
+        )
       } else {
         setError('登录密码错误，请重试。')
       }
@@ -82,7 +84,11 @@ export function UnlockScreen({ onUnlock }: UnlockScreenProps) {
             tabIndex={-1}
             onClick={() => setShowPassword((value) => !value)}
           >
-            {showPassword ? <EyeOff size={17} strokeWidth={1.8} /> : <Eye size={17} strokeWidth={1.8} />}
+            {showPassword ? (
+              <EyeOff size={17} strokeWidth={1.8} />
+            ) : (
+              <Eye size={17} strokeWidth={1.8} />
+            )}
           </button>
         </div>
 
@@ -126,17 +132,13 @@ const ERROR_COPY: Record<string, { title: string; body: string }> = {
   }
 }
 
-export function ErrorScreen({
-  error,
-  onOpenFolder,
-  onQuit,
-  onRetry
-}: ErrorScreenProps) {
+export function ErrorScreen({ error, onOpenFolder, onQuit, onRetry }: ErrorScreenProps) {
   const copy = ERROR_COPY[error] ?? {
     title: '无法打开密码库',
     body: '密码库未能正常打开。请在数据文件夹中检查文件后重试。'
   }
-  const Icon = error === 'dpapi-failed' || error === 'dpapi-unavailable' ? ShieldAlert : TriangleAlert
+  const Icon =
+    error === 'dpapi-failed' || error === 'dpapi-unavailable' ? ShieldAlert : TriangleAlert
 
   return (
     <div className="pk-boot">

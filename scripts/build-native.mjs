@@ -33,7 +33,11 @@ function findVsInstallation() {
 }
 
 function findWindowsSdkVersion() {
-  const kitsRoot = join(process.env['ProgramFiles(x86)'] || 'C:\\Program Files (x86)', 'Windows Kits', '10')
+  const kitsRoot = join(
+    process.env['ProgramFiles(x86)'] || 'C:\\Program Files (x86)',
+    'Windows Kits',
+    '10'
+  )
   const includeDir = join(kitsRoot, 'Include')
   if (!existsSync(includeDir)) return null
   const versions = readdirSync(includeDir)
@@ -49,10 +53,24 @@ function findWindowsSdkVersion() {
 }
 
 const vs = findVsInstallation()
+if (process.argv.includes('--format')) {
+  const bundled = vs && join(vs.base, 'VC', 'Tools', 'Llvm', 'x64', 'bin', 'clang-format.exe')
+  const formatter = bundled && existsSync(bundled) ? bundled : 'clang-format'
+  const flags = process.argv.includes('--check') ? ['--dry-run', '--Werror'] : ['-i']
+  const result = spawnSync(formatter, [...flags, 'native/mini-guard/src/miniGuard.cc'], {
+    cwd: root,
+    stdio: 'inherit'
+  })
+  if (result.error) console.error(result.error.message)
+  process.exit(result.status ?? 1)
+}
+
 if (!vs) {
   console.error('Visual Studio Build Tools (Desktop development with C++) was not found.')
-  console.error('Install it with: winget install Microsoft.VisualStudio.2022.BuildTools ' +
-    '--override "--add Microsoft.VisualStudio.Workload.VCTools --includeRecommended"')
+  console.error(
+    'Install it with: winget install Microsoft.VisualStudio.2022.BuildTools ' +
+      '--override "--add Microsoft.VisualStudio.Workload.VCTools --includeRecommended"'
+  )
   process.exit(1)
 }
 const sdk = process.env.WindowsSDKVersion?.replace(/\\$/, '') || findWindowsSdkVersion()

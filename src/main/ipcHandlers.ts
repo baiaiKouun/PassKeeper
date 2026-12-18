@@ -61,9 +61,7 @@ export function registerIpcHandlers(
     if (!data) return { ok: false, error: 'INVALID_INPUT' }
     return service.setFavorite(data.id, data.favorite)
   })
-  ipcMain.handle('items:reorder', (_event, orderedIds: unknown) =>
-    service.reorderItems(orderedIds)
-  )
+  ipcMain.handle('items:reorder', (_event, orderedIds: unknown) => service.reorderItems(orderedIds))
   ipcMain.handle('items:copy', async (_event, id: unknown) => {
     const result = service.getPasswordForCopy(id)
     if (!result.ok) return { ok: false, error: result.error }

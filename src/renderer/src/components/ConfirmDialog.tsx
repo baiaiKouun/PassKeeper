@@ -25,7 +25,12 @@ export function ConfirmDialog({
   onConfirm
 }: ConfirmDialogProps) {
   return (
-    <Dialog.Root open={open} onOpenChange={(next) => { if (!busy) onOpenChange(next) }}>
+    <Dialog.Root
+      open={open}
+      onOpenChange={(next) => {
+        if (!busy) onOpenChange(next)
+      }}
+    >
       <Dialog.Portal>
         <Dialog.Overlay className="pk-dialog-overlay" />
         <Dialog.Content className="pk-dialog pk-confirm-dialog" aria-describedby={undefined}>

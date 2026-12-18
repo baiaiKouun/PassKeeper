@@ -10,6 +10,10 @@
     "build": "electron-vite build",
     "build:native": "node scripts/build-native.mjs",
     "preview": "electron-vite preview",
+    "format": "prettier --write src scripts native/mini-guard/binding.gyp electron.vite.config.ts electron-builder.yml package.json tsconfig.json .prettierrc.json",
+    "format:check": "prettier --check src scripts native/mini-guard/binding.gyp electron.vite.config.ts electron-builder.yml package.json tsconfig.json .prettierrc.json",
+    "format:native": "node scripts/build-native.mjs --format",
+    "format:native:check": "node scripts/build-native.mjs --format --check",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "build:win": "npm run build:native && electron-vite build && electron-builder --win --x64"
@@ -35,6 +39,7 @@
     "electron": "^45.7.0",
     "electron-builder": "^26.18.0",
     "electron-vite": "^6.0.0",
+    "prettier": "3.6.2",
     "typescript": "^7.0.2",
     "vite": "^8.4.3",
     "vitest": "^5.1.2"

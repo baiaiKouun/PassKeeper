@@ -123,8 +123,7 @@ function canonicalKdf(kdf: KdfParams): KdfParams {
 }
 
 function buildAad(header: Pick<VaultHeader, 'keyProtection' | 'kdf' | 'wrappedKey'>): Buffer {
-  const kdf =
-    header.keyProtection === 'password' && header.kdf ? canonicalKdf(header.kdf) : null
+  const kdf = header.keyProtection === 'password' && header.kdf ? canonicalKdf(header.kdf) : null
   const wrapped =
     header.wrappedKey.alg === 'aes-256-gcm'
       ? { alg: 'aes-256-gcm' as const, nonce: header.wrappedKey.nonce }
@@ -208,7 +207,12 @@ export async function createVaultFile(
         const tempHeader = {
           keyProtection: 'password' as const,
           kdf,
-          wrappedKey: { alg: 'aes-256-gcm' as const, nonce: wrapNonce.toString('base64'), ciphertext: '', tag: '' }
+          wrappedKey: {
+            alg: 'aes-256-gcm' as const,
+            nonce: wrapNonce.toString('base64'),
+            ciphertext: '',
+            tag: ''
+          }
         }
         const wrapAad = buildAad(tempHeader)
         const wrapped = encryptAesGcm(kek, dek, wrapAad, wrapNonce)
@@ -251,11 +255,7 @@ export async function createVaultFile(
   }
 }
 
-export function sealWithExistingKey(
-  data: VaultData,
-  header: VaultHeader,
-  dek: Buffer
-): VaultFile {
+export function sealWithExistingKey(data: VaultData, header: VaultHeader, dek: Buffer): VaultFile {
   const parsedData = VaultDataSchema.safeParse(data)
   if (!parsedData.success) throw new VaultCryptoError('INVALID_INPUT')
   if (!Buffer.isBuffer(dek) || dek.length !== 32) throw new VaultCryptoError('CORRUPT')
@@ -334,7 +334,11 @@ export async function verifyHeaderPassword(
   header: VaultHeader,
   password: string
 ): Promise<boolean> {
-  if (header.keyProtection !== 'password' || !header.kdf || header.wrappedKey.alg !== 'aes-256-gcm') {
+  if (
+    header.keyProtection !== 'password' ||
+    !header.kdf ||
+    header.wrappedKey.alg !== 'aes-256-gcm'
+  ) {
     return false
   }
   const kek = await deriveKek(password, header.kdf)

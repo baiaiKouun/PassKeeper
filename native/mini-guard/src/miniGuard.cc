@@ -100,8 +100,8 @@ bool isCloaked(HWND hwnd) {
 // Visible frame bounds exclude the invisible resize border Windows reports in
 // GetWindowRect for DWM-composited windows.
 bool getVisibleBounds(HWND hwnd, RECT& bounds) {
-  if (SUCCEEDED(DwmGetWindowAttribute(
-          hwnd, DWMWA_EXTENDED_FRAME_BOUNDS, &bounds, sizeof(bounds)))) {
+  if (SUCCEEDED(
+          DwmGetWindowAttribute(hwnd, DWMWA_EXTENDED_FRAME_BOUNDS, &bounds, sizeof(bounds)))) {
     return true;
   }
   return GetWindowRect(hwnd, &bounds) != FALSE;
@@ -130,8 +130,7 @@ bool coversMonitor(HWND hwnd, LONG tolerance) {
   if (!GetMonitorInfoW(monitor, &info)) return false;
   const RECT& screen = info.rcMonitor;
   return window.left <= screen.left + tolerance && window.top <= screen.top + tolerance &&
-         window.right >= screen.right - tolerance &&
-         window.bottom >= screen.bottom - tolerance;
+         window.right >= screen.right - tolerance && window.bottom >= screen.bottom - tolerance;
 }
 
 // Returns STATE_* for the widget window `own`. The visible-rect ratios describe
@@ -270,9 +269,8 @@ napi_value BeginMove(napi_env env, napi_callback_info info) {
   gPressHwnd = nullptr;
 
   ReleaseCapture();
-  SendMessageW(
-      hwnd, WM_SYSCOMMAND, SC_MOVE | 0x0002,
-      MAKELPARAM(point.x & 0xFFFF, point.y & 0xFFFF));
+  SendMessageW(hwnd, WM_SYSCOMMAND, SC_MOVE | 0x0002,
+               MAKELPARAM(point.x & 0xFFFF, point.y & 0xFFFF));
   return makeBool(env, true);
 }
 

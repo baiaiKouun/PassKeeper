@@ -322,8 +322,8 @@ export class WindowManager {
       if (!this.trayMenuVisible || this.trayMenuWindow !== win) return
       const rect = this.resolveTrayRect()
       const { x, y } = screen.getCursorScreenPoint()
-      const onIcon = rect && x >= rect.x && x < rect.x + rect.width &&
-        y >= rect.y && y < rect.y + rect.height
+      const onIcon =
+        rect && x >= rect.x && x < rect.x + rect.width && y >= rect.y && y < rect.y + rect.height
       this.clearTrayMenuTimer()
       this.trayMenuTimer = setTimeout(() => {
         this.trayMenuTimer = null
@@ -369,7 +369,12 @@ export class WindowManager {
     if (!win) return
     const rect = this.resolveTrayRect(bounds)
     const position = this.trayMenuPosition(rect)
-    win.setBounds({ x: position.x, y: position.y, width: TRAY_MENU_WIDTH, height: TRAY_MENU_HEIGHT })
+    win.setBounds({
+      x: position.x,
+      y: position.y,
+      width: TRAY_MENU_WIDTH,
+      height: TRAY_MENU_HEIGHT
+    })
     this.sendTrayTheme()
     this.trayMenuVisible = true
     this.clearTrayMenuTimer()

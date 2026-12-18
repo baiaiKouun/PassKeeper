@@ -175,9 +175,7 @@ export class MiniWindowManager {
 
   ownsWebContents(contents: WebContents): boolean {
     return (
-      this.window !== null &&
-      !this.window.isDestroyed() &&
-      this.window.webContents === contents
+      this.window !== null && !this.window.isDestroyed() && this.window.webContents === contents
     )
   }
 
@@ -300,10 +298,7 @@ export class MiniWindowManager {
     const next = this.clampToDisplays(position)
     if (next.x === this.windowPos.x && next.y === this.windowPos.y) return
     this.windowPos = next
-    win.setBounds(
-      { x: next.x, y: next.y, width: WINDOW_WIDTH, height: WINDOW_HEIGHT },
-      false
-    )
+    win.setBounds({ x: next.x, y: next.y, width: WINDOW_WIDTH, height: WINDOW_HEIGHT }, false)
   }
 
   private refreshDisplayBounds(): void {

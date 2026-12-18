@@ -29,7 +29,9 @@ const api: MiniApi = {
   reportPillRect: (rect: MiniRect) => {
     if (!rect || typeof rect !== 'object') return
     const { x, y, width, height } = rect
-    if (![x, y, width, height].every((value) => typeof value === 'number' && Number.isFinite(value))) {
+    if (
+      ![x, y, width, height].every((value) => typeof value === 'number' && Number.isFinite(value))
+    ) {
       return
     }
     ipcRenderer.send('mini:pillRect', { x, y, width, height })

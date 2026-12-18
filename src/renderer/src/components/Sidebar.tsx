@@ -29,13 +29,7 @@ function KeyMark({ size = 22 }: { size?: number }) {
   )
 }
 
-export function Sidebar({
-  theme,
-  activeView,
-  onNavigate,
-  onToggleTheme,
-  onPlanned
-}: SidebarProps) {
+export function Sidebar({ theme, activeView, onNavigate, onToggleTheme, onPlanned }: SidebarProps) {
   const isDark = theme === 'dark'
   return (
     <aside className="pk-sidebar" aria-label="主导航">

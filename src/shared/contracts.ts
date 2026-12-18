@@ -18,10 +18,7 @@ export function isValidIconDataUrl(value: string): boolean {
   return bytes > 0 && bytes <= MAX_ICON_BYTES
 }
 
-export const MasterPasswordSchema = z
-  .string()
-  .min(8, '至少 8 个字符')
-  .max(256, '最多 256 个字符')
+export const MasterPasswordSchema = z.string().min(8, '至少 8 个字符').max(256, '最多 256 个字符')
 
 export const VaultItemEditableSchema = z.object({
   title: z.string().trim().min(1, '请输入名称').max(120, '名称过长'),

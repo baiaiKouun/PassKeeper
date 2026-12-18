@@ -1,6 +1,11 @@
 import { contextBridge, ipcRenderer } from 'electron'
 import type { PasskeeperApi } from '../shared/api'
-import type { AppSettings, EffectiveTheme, NavigateTarget, VaultItemInput } from '../shared/contracts'
+import type {
+  AppSettings,
+  EffectiveTheme,
+  NavigateTarget,
+  VaultItemInput
+} from '../shared/contracts'
 
 const api: PasskeeperApi = {
   bootstrap: () => ipcRenderer.invoke('app:bootstrap'),
@@ -26,8 +31,7 @@ const api: PasskeeperApi = {
   selectDataFolder: () => ipcRenderer.invoke('app:selectDataFolder'),
   changeDataLocation: (targetDir: string) =>
     ipcRenderer.invoke('app:changeDataLocation', targetDir),
-  setEffectiveTheme: (theme: EffectiveTheme) =>
-    ipcRenderer.invoke('app:setEffectiveTheme', theme),
+  setEffectiveTheme: (theme: EffectiveTheme) => ipcRenderer.invoke('app:setEffectiveTheme', theme),
   quitApp: () => {
     ipcRenderer.send('app:quit')
   },

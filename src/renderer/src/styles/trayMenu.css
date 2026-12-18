@@ -9,7 +9,7 @@
   --menu-shadow: 0 4px 14px rgba(45, 38, 28, 0.16), 0 1px 4px rgba(45, 38, 28, 0.08);
 }
 
-:root[data-theme="dark"] {
+:root[data-theme='dark'] {
   color-scheme: dark;
   --menu-surface: #313a32;
   --menu-border: #465247;
@@ -37,8 +37,9 @@ body,
 }
 
 body {
-  font-family: "Segoe UI Variable Text", "Segoe UI", "Microsoft YaHei UI", "Microsoft YaHei",
-    "PingFang SC", sans-serif;
+  font-family:
+    'Segoe UI Variable Text', 'Segoe UI', 'Microsoft YaHei UI', 'Microsoft YaHei', 'PingFang SC',
+    sans-serif;
   user-select: none;
   -webkit-font-smoothing: antialiased;
   text-rendering: optimizeLegibility;

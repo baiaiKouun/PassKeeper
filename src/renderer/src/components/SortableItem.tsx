@@ -81,7 +81,11 @@ export function SortablePassword({
       style={style}
       className={`pk-sortable ${view === 'cards' ? 'is-card' : ''} ${isDragging ? 'is-dragging' : ''}`}
     >
-      {view === 'rows' ? <PasswordRowView {...sharedProps} /> : <PasswordCardView {...sharedProps} />}
+      {view === 'rows' ? (
+        <PasswordRowView {...sharedProps} />
+      ) : (
+        <PasswordCardView {...sharedProps} />
+      )}
     </div>
   )
 }

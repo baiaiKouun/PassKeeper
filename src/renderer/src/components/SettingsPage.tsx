@@ -1,16 +1,6 @@
 import { useEffect, useId, useState, type FormEvent } from 'react'
 import { Dialog } from 'radix-ui'
-import {
-  Eye,
-  EyeOff,
-  FolderOpen,
-  LayoutGrid,
-  Monitor,
-  Moon,
-  Rows3,
-  Sun,
-  X
-} from 'lucide-react'
+import { Eye, EyeOff, FolderOpen, LayoutGrid, Monitor, Moon, Rows3, Sun, X } from 'lucide-react'
 import type {
   AppSettings,
   CloseAction,
@@ -119,7 +109,12 @@ function MasterPasswordDialog({ open, variant, onOpenChange, onSubmit }: MasterD
   }
 
   return (
-    <Dialog.Root open={open} onOpenChange={(value) => { if (!busy) onOpenChange(value) }}>
+    <Dialog.Root
+      open={open}
+      onOpenChange={(value) => {
+        if (!busy) onOpenChange(value)
+      }}
+    >
       <Dialog.Portal>
         <Dialog.Overlay className="pk-dialog-overlay" />
         <Dialog.Content className="pk-dialog pk-dialog-form" aria-describedby={undefined}>
@@ -135,9 +130,7 @@ function MasterPasswordDialog({ open, variant, onOpenChange, onSubmit }: MasterD
           </div>
 
           <form className="pk-form" onSubmit={handleSubmit}>
-            {isEnable ? (
-              <p className="pk-dialog-text">启用后，每次打开软件需要输入密码</p>
-            ) : null}
+            {isEnable ? <p className="pk-dialog-text">启用后，每次打开软件需要输入密码</p> : null}
 
             {!isEnable ? (
               <div className="pk-field">
@@ -307,7 +300,12 @@ function DisablePasswordDialog({ open, onOpenChange, onSubmit }: DisableDialogPr
   }
 
   return (
-    <Dialog.Root open={open} onOpenChange={(value) => { if (!busy) onOpenChange(value) }}>
+    <Dialog.Root
+      open={open}
+      onOpenChange={(value) => {
+        if (!busy) onOpenChange(value)
+      }}
+    >
       <Dialog.Portal>
         <Dialog.Overlay className="pk-dialog-overlay" />
         <Dialog.Content className="pk-dialog pk-dialog-form" aria-describedby={undefined}>
@@ -628,7 +626,9 @@ export function SettingsPage({
       <MasterPasswordDialog
         open={dialog === 'enable' || dialog === 'change'}
         variant={dialog === 'change' ? 'change' : 'enable'}
-        onOpenChange={(open) => setDialog(open ? (dialog === 'change' ? 'change' : 'enable') : null)}
+        onOpenChange={(open) =>
+          setDialog(open ? (dialog === 'change' ? 'change' : 'enable') : null)
+        }
         onSubmit={dialog === 'change' ? handleChangeSubmit : handleEnableSubmit}
       />
 

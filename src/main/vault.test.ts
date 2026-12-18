@@ -105,7 +105,9 @@ describe('vaultCrypto', () => {
     reopened.dek.fill(0)
     dek.fill(0)
 
-    await expect(openVaultFile(parsed, { decryptDpapi: () => Buffer.from([1, 2, 3]) })).rejects.toMatchObject({
+    await expect(
+      openVaultFile(parsed, { decryptDpapi: () => Buffer.from([1, 2, 3]) })
+    ).rejects.toMatchObject({
       code: 'DPAPI_FAILED'
     })
   })
@@ -116,7 +118,11 @@ describe('vaultCrypto', () => {
     const icon = 'data:image/png;base64,' + 'A'.repeat(80_000)
     const oversized: VaultData = {
       schemaVersion: 1,
-      items: Array.from({ length: 301 }, (_, i) => ({ ...sampleData.items[0], id: String(i), icon }))
+      items: Array.from({ length: 301 }, (_, i) => ({
+        ...sampleData.items[0],
+        id: String(i),
+        icon
+      }))
     }
     try {
       expect(() => sealWithExistingKey(oversized, file.header, dek)).toThrow(VaultCryptoError)
@@ -159,12 +165,12 @@ describe('VaultService', () => {
         service.createItem({ ...input, title: 'after' }),
         service.updateSettings({ themeMode: 'dark' })
       ])
-      expect(results.every(result => result.ok)).toBe(true)
+      expect(results.every((result) => result.ok)).toBe(true)
       expect(service.getDataDir()).toBe(target)
       expect(await fs.readdir(dir)).toEqual(expect.arrayContaining(['location.json', 'new']))
       await expect(fs.access(join(dir, 'vault.pkv'))).rejects.toThrow()
       const boot = await service.bootstrap()
-      expect(boot.status.items?.map(item => item.title)).toEqual(['before', 'after'])
+      expect(boot.status.items?.map((item) => item.title)).toEqual(['before', 'after'])
       expect(boot.settings.themeMode).toBe('dark')
     } finally {
       await cleanup(dir, service)
@@ -270,7 +276,14 @@ describe('VaultService', () => {
   it('reports an error when the vault is corrupted', async () => {
     const { dir, service } = await makeService()
     try {
-      await service.createItem({ title: 'First', username: '', password: 'p1', url: '', notes: '', icon: null })
+      await service.createItem({
+        title: 'First',
+        username: '',
+        password: 'p1',
+        url: '',
+        notes: '',
+        icon: null
+      })
       service.dispose()
 
       await fs.writeFile(join(dir, 'vault.pkv'), 'broken')

@@ -436,7 +436,9 @@ export class VaultService {
       if (
         !Array.isArray(orderedIds) ||
         orderedIds.length > REORDER_ITEM_IDS_MAX ||
-        !orderedIds.every((value) => typeof value === 'string' && value.length > 0 && value.length <= 64)
+        !orderedIds.every(
+          (value) => typeof value === 'string' && value.length > 0 && value.length <= 64
+        )
       ) {
         return { ok: false, error: 'INVALID_INPUT' }
       }

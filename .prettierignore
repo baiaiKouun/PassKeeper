@@ -1,0 +1,7 @@
+package-lock.json
+native/mini-guard/build/
+dev-env/
+out/
+release/
+dist/
+.workbuddy/

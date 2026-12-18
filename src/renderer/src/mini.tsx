@@ -158,19 +158,16 @@ function MiniApp() {
     setExpanded(next)
   }, [])
 
-  const beginNativeDrag = useCallback(
-    (press: PressState) => {
-      if (press.timer !== null) {
-        window.clearTimeout(press.timer)
-        press.timer = null
-      }
-      if (press.dragging) return
-      press.dragging = true
-      setDragging(true)
-      window.passkeeperMini?.startNativeDrag()
-    },
-    []
-  )
+  const beginNativeDrag = useCallback((press: PressState) => {
+    if (press.timer !== null) {
+      window.clearTimeout(press.timer)
+      press.timer = null
+    }
+    if (press.dragging) return
+    press.dragging = true
+    setDragging(true)
+    window.passkeeperMini?.startNativeDrag()
+  }, [])
 
   const handlePointerDown = (event: PointerEvent<HTMLDivElement>) => {
     if (event.button !== 0) return

@@ -295,9 +295,7 @@ export default function App() {
   const matches = (item: PasswordItem) =>
     `${item.title} ${item.username}`.toLocaleLowerCase().includes(normalizedQuery)
 
-  const visibleItems = normalizedQuery
-    ? displayItems.filter(matches)
-    : displayItems
+  const visibleItems = normalizedQuery ? displayItems.filter(matches) : displayItems
   const hasVisible = visibleItems.length > 0
   const dragDisabled = normalizedQuery.length > 0
 
@@ -483,11 +481,7 @@ export default function App() {
   )
 
   const modalOpen =
-    addOpen ||
-    editItem !== null ||
-    deleting !== null ||
-    closePromptOpen ||
-    settingsModalOpen
+    addOpen || editItem !== null || deleting !== null || closePromptOpen || settingsModalOpen
 
   // Match the native title bar controls to the dimmed page while any modal is open.
   useEffect(() => {
@@ -529,7 +523,7 @@ export default function App() {
   return (
     <TooltipPrimitive.Provider delayDuration={420} skipDelayDuration={120}>
       <div className="pk-app">
-      <Sidebar
+        <Sidebar
           theme={effectiveTheme}
           activeView={activeView}
           onNavigate={handleNavigate}
@@ -634,15 +628,13 @@ export default function App() {
         <ConfirmDialog
           open={deleting !== null}
           title="删除密码"
-          description={
-            deleting
-              ? `确定删除「${deleting.title}」吗？删除后无法恢复。`
-              : ''
-          }
+          description={deleting ? `确定删除「${deleting.title}」吗？删除后无法恢复。` : ''}
           confirmLabel="删除"
           danger
           busy={deleteBusy}
-          onOpenChange={(open) => { if (!open && !deleteBusy) setDeleting(null) }}
+          onOpenChange={(open) => {
+            if (!open && !deleteBusy) setDeleting(null)
+          }}
           onConfirm={() => void handleConfirmDelete()}
         />
 
