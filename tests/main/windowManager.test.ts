@@ -1,9 +1,9 @@
 import { EventEmitter } from 'node:events'
 import { afterEach, expect, it, vi } from 'vitest'
 import { BrowserWindow } from 'electron'
-import { WindowManager } from './windowManager'
+import { WindowManager } from '../../src/main/windows/windowManager'
 
-vi.mock('./miniGuard', () => ({ getMiniGuard: () => null }))
+vi.mock('../../src/main/windows/miniGuard', () => ({ getMiniGuard: () => null }))
 
 vi.mock('electron', () => ({
   app: { isPackaged: false },

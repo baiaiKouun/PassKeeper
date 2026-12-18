@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest'
 import { promises as fs } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import type { VaultData } from '../shared/contracts'
+import type { VaultData } from '../../src/shared/contracts'
 import {
   VaultCryptoError,
   createVaultFile,
@@ -11,8 +11,8 @@ import {
   sealWithExistingKey,
   verifyHeaderPassword,
   type VaultFile
-} from './vaultCrypto'
-import { VaultService, type DpapiAdapter } from './vaultService'
+} from '../../src/main/vault/vaultCrypto'
+import { VaultService, type DpapiAdapter } from '../../src/main/vault/vaultService'
 
 const fastKdf = { memoryCost: 8192, timeCost: 1, parallelism: 1, hashLength: 32 as const }
 

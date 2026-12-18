@@ -24,7 +24,7 @@ import {
   type VaultItemSummary,
   type VaultMode,
   type VaultStatus
-} from '../shared/contracts'
+} from '../../shared/contracts'
 import {
   VaultCryptoError,
   createVaultFile,

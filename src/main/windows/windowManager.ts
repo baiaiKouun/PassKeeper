@@ -8,8 +8,8 @@ import {
   type WebContents
 } from 'electron'
 import { join } from 'node:path'
-import type { CloseAction, EffectiveTheme, NavigateTarget } from '../shared/contracts'
-import type { TrayMenuAction } from '../shared/trayMenuApi'
+import type { CloseAction, EffectiveTheme, NavigateTarget } from '../../shared/contracts'
+import type { TrayMenuAction } from '../../shared/trayMenuApi'
 import { getMiniGuard } from './miniGuard'
 
 interface WindowPalette {

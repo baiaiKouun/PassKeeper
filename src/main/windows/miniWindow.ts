@@ -1,8 +1,8 @@
 import { app, BrowserWindow, screen, type WebContents } from 'electron'
 import { readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
-import type { EffectiveTheme } from '../shared/contracts'
-import type { MiniRect } from '../shared/miniApi'
+import type { EffectiveTheme } from '../../shared/contracts'
+import type { MiniRect } from '../../shared/miniApi'
 import { getMiniGuard } from './miniGuard'
 
 /** Window geometry (DIP): capsule 48/136 x 48 plus 14px transparent padding for the shadow. */

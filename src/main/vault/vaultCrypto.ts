@@ -1,7 +1,7 @@
 import { createCipheriv, createDecipheriv, randomBytes } from 'node:crypto'
 import { hashRaw } from '@node-rs/argon2'
 import { z } from 'zod'
-import { VaultDataSchema, type VaultData } from '../shared/contracts'
+import { VaultDataSchema, type VaultData } from '../../shared/contracts'
 
 const ARGON2_DEFAULTS = {
   memoryCost: 65536,

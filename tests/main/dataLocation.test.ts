@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest'
 import { promises as fs } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { relocateData, resolveDataDir } from './dataLocation'
+import { relocateData, resolveDataDir } from '../../src/main/vault/dataLocation'
 
 async function makeTempDir(prefix: string): Promise<string> {
   return fs.mkdtemp(join(tmpdir(), prefix))

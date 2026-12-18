@@ -1,8 +1,8 @@
 import { app, clipboard, dialog, ipcMain, shell, type OpenDialogOptions } from 'electron'
 import { isAbsolute } from 'node:path'
-import type { MiniWindowManager } from './miniWindow'
-import type { VaultService } from './vaultService'
-import type { WindowManager } from './windowManager'
+import type { MiniWindowManager } from './windows/miniWindow'
+import type { VaultService } from './vault/vaultService'
+import type { WindowManager } from './windows/windowManager'
 
 async function writePasswordToClipboard(password: string): Promise<{ ok: boolean }> {
   if (typeof password !== 'string' || password.length === 0 || password.length > 1024) {
