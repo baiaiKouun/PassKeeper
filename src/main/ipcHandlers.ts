@@ -212,7 +212,8 @@ export function registerIpcHandlers(
 
   ipcMain.on('tray:select', (event, action: unknown) => {
     if (!windows.ownsTrayMenuWebContents(event.sender)) return
-    if (action !== 'show' && action !== 'settings' && action !== 'quit') return
+    if (action !== 'show' && action !== 'settings' && action !== 'hideMini' && action !== 'quit')
+      return
     windows.handleTrayAction(action)
   })
 

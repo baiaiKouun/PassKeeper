@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState, type ChangeEvent, type FormEvent } from 'react'
+import { useCallback, useEffect, useRef, useState, type ChangeEvent, type FormEvent } from 'react'
 import { Dialog } from 'radix-ui'
 import { Eye, EyeOff, ImagePlus, X } from 'lucide-react'
 import {
@@ -22,6 +22,9 @@ export function AddDialog({ open, initial, onOpenChange, onSave }: AddDialogProp
   const [title, setTitle] = useState('')
   const [username, setUsername] = useState('')
   const [password, setPassword] = useState('')
+  const titleRef = useRef<HTMLInputElement>(null)
+  const [submitted, setSubmitted] = useState(false)
+  const usernameRef = useRef<HTMLInputElement>(null)
   const [notes, setNotes] = useState('')
   const [icon, setIcon] = useState<string | null>(null)
   const [showPassword, setShowPassword] = useState(false)
@@ -39,23 +42,26 @@ export function AddDialog({ open, initial, onOpenChange, onSave }: AddDialogProp
     setIcon(initial?.icon ?? null)
     setShowPassword(false)
     setSaving(false)
+    setSubmitted(false)
     setError(null)
     setCropSource(null)
     setFileInputKey((value) => value + 1)
   }, [open, initial])
 
   const isEdit = initial !== null
+  const titleMissing = submitted && !title.trim()
+  const usernameMissing = submitted && !username.trim()
 
   const handleFile = (event: ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0]
     event.target.value = ''
     if (!file) return
     if (!ALLOWED_TYPES.includes(file.type)) {
-      setError('仅支持 PNG、JPEG 或 WebP 图片，不使用 SVG。')
+      setError('仅支持 PNG、JPEG 或 WebP 图片，不使用 SVG')
       return
     }
     if (file.size > MAX_SOURCE_BYTES) {
-      setError('图片不能超过 5MB。')
+      setError('图片不能超过 5MB')
       return
     }
     setError(null)
@@ -64,17 +70,17 @@ export function AddDialog({ open, initial, onOpenChange, onSave }: AddDialogProp
       if (typeof reader.result === 'string' && reader.result.startsWith('data:image/')) {
         setCropSource(reader.result)
       } else {
-        setError('无法读取该图片。')
+        setError('无法读取该图片')
       }
     }
-    reader.onerror = () => setError('无法读取该图片。')
+    reader.onerror = () => setError('无法读取该图片')
     reader.readAsDataURL(file)
   }
 
   const handleCropConfirm = useCallback((dataUrl: string) => {
     if (!isValidIconDataUrl(dataUrl)) {
       setCropSource(null)
-      setError('处理后的图标超出大小限制，请换一张更简单的图片。')
+      setError('处理后的图标超出大小限制，请换一张更简单的图片')
       return
     }
     setIcon(dataUrl)
@@ -86,15 +92,18 @@ export function AddDialog({ open, initial, onOpenChange, onSave }: AddDialogProp
     event.preventDefault()
     if (saving) return
     const trimmedTitle = title.trim()
-    if (!trimmedTitle || !password) {
-      setError(!trimmedTitle ? '请输入名称。' : '请输入密码。')
+    const trimmedUsername = username.trim()
+    setSubmitted(true)
+    setError(null)
+    if (!trimmedTitle || !trimmedUsername) {
+      const field = trimmedTitle ? usernameRef : titleRef
+      field.current?.focus()
       return
     }
     setSaving(true)
-    setError(null)
     const success = await onSave({
       title: trimmedTitle,
-      username: username.trim(),
+      username: trimmedUsername,
       password,
       url: initial?.url ?? '',
       notes,
@@ -128,7 +137,7 @@ export function AddDialog({ open, initial, onOpenChange, onSave }: AddDialogProp
               </Dialog.Close>
             </div>
 
-            <form className="pk-form" onSubmit={handleSubmit}>
+            <form className="pk-form" noValidate onSubmit={handleSubmit}>
               <div className="pk-form-icon-row">
                 <button
                   type="button"
@@ -166,6 +175,7 @@ export function AddDialog({ open, initial, onOpenChange, onSave }: AddDialogProp
                 <label htmlFor="pk-add-title">名称</label>
                 <input
                   id="pk-add-title"
+                  ref={titleRef}
                   className="pk-input"
                   value={title}
                   onChange={(event) => setTitle(event.target.value)}
@@ -174,24 +184,40 @@ export function AddDialog({ open, initial, onOpenChange, onSave }: AddDialogProp
                   autoFocus
                   maxLength={120}
                   required
+                  aria-invalid={titleMissing}
+                  aria-describedby={titleMissing ? 'pk-add-title-error' : undefined}
                 />
+                {titleMissing && (
+                  <p id="pk-add-title-error" className="pk-form-error" role="alert">
+                    请输入名称
+                  </p>
+                )}
               </div>
 
               <div className="pk-field">
                 <label htmlFor="pk-add-username">账号</label>
                 <input
                   id="pk-add-username"
+                  ref={usernameRef}
                   className="pk-input"
                   value={username}
                   onChange={(event) => setUsername(event.target.value)}
                   autoComplete="off"
                   spellCheck={false}
                   maxLength={200}
+                  required
+                  aria-invalid={usernameMissing}
+                  aria-describedby={usernameMissing ? 'pk-add-username-error' : undefined}
                 />
+                {usernameMissing && (
+                  <p id="pk-add-username-error" className="pk-form-error" role="alert">
+                    请输入账号
+                  </p>
+                )}
               </div>
 
               <div className="pk-field">
-                <label htmlFor="pk-add-password">密码</label>
+                <label htmlFor="pk-add-password">密码（可选）</label>
                 <div className="pk-password-wrap">
                   <input
                     id="pk-add-password"
@@ -202,7 +228,6 @@ export function AddDialog({ open, initial, onOpenChange, onSave }: AddDialogProp
                     autoComplete="new-password"
                     spellCheck={false}
                     maxLength={1024}
-                    required
                   />
                   <button
                     type="button"

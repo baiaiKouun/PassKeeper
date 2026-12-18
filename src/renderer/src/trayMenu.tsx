@@ -9,7 +9,7 @@ import {
   type PointerEvent
 } from 'react'
 import { createRoot } from 'react-dom/client'
-import { AppWindow, Power, Settings, type LucideIcon } from 'lucide-react'
+import { AppWindow, EyeOff, Power, Settings, type LucideIcon } from 'lucide-react'
 import type { EffectiveTheme } from '../../shared/contracts'
 import type { TrayMenuAction } from '../../shared/trayMenuApi'
 import './styles/trayMenu.css'
@@ -21,12 +21,15 @@ interface TrayMenuItem {
   separated?: boolean
 }
 
-// Order is fixed: show main window, settings, quit.
-const ITEMS: TrayMenuItem[] = [
-  { action: 'show', label: '显示主界面', icon: AppWindow },
-  { action: 'settings', label: '设置', icon: Settings },
-  { action: 'quit', label: '退出', icon: Power, separated: true }
-]
+const mini = window.location.hash === '#mini'
+const QUIT: TrayMenuItem = { action: 'quit', label: '退出', icon: Power, separated: true }
+const ITEMS: TrayMenuItem[] = mini
+  ? [{ action: 'hideMini', label: '隐藏迷你小窗', icon: EyeOff }, QUIT]
+  : [
+      { action: 'show', label: '显示主界面', icon: AppWindow },
+      { action: 'settings', label: '设置', icon: Settings },
+      QUIT
+    ]
 
 function TrayMenu() {
   const [theme, setTheme] = useState<EffectiveTheme>(
@@ -43,6 +46,9 @@ function TrayMenu() {
 
   useEffect(() => {
     rootRef.current?.focus()
+    const reset = () => setActiveIndex(-1)
+    document.addEventListener('visibilitychange', reset)
+    return () => document.removeEventListener('visibilitychange', reset)
   }, [])
 
   const run = useCallback((action: TrayMenuAction) => {
@@ -91,11 +97,14 @@ function TrayMenu() {
       className="pk-tray-root"
       tabIndex={-1}
       role="menu"
-      aria-label="托盘菜单"
+      aria-label={mini ? '迷你小窗菜单' : '托盘菜单'}
       onPointerDown={handlePointerDown}
       onContextMenu={(event) => event.preventDefault()}
     >
-      <div className="pk-tray-menu" onMouseLeave={() => setActiveIndex(-1)}>
+      <div
+        className={mini ? 'pk-tray-menu' : 'pk-tray-menu pk-tray-enter'}
+        onMouseLeave={() => setActiveIndex(-1)}
+      >
         {ITEMS.map((item, index) => {
           const Icon = item.icon
           return (

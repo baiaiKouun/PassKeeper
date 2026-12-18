@@ -3,6 +3,7 @@ import { readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import type { EffectiveTheme } from '../../shared/contracts'
 import type { MiniRect } from '../../shared/miniApi'
+import type { WindowManager } from './windowManager'
 import { getMiniGuard } from './miniGuard'
 import {
   anchor,
@@ -35,7 +36,7 @@ export class MiniWindowManager {
   private dragMessage = 0
   private mouseIgnored = true
 
-  constructor() {
+  constructor(private readonly menus: Pick<WindowManager, 'openMiniMenu' | 'hideMiniMenu'>) {
     screen.on('display-added', this.handleDisplayChange)
     screen.on('display-removed', this.handleDisplayChange)
     screen.on('display-metrics-changed', this.handleDisplayChange)
@@ -368,7 +369,16 @@ export class MiniWindowManager {
     win.setIgnoreMouseEvents(true)
     this.mouseIgnored = true
 
+    win.webContents.on('context-menu', (event, params) => {
+      event.preventDefault()
+      if (this.visible && !this.suppressed && !this.pressing && !this.dragging && win.isVisible()) {
+        const bounds = win.getContentBounds()
+        this.menus.openMiniMenu({ x: bounds.x + params.x, y: bounds.y + params.y })
+      }
+    })
+    win.on('hide', () => this.menus.hideMiniMenu())
     win.on('closed', () => {
+      this.menus.hideMiniMenu()
       if (this.window === win) {
         this.stopPolling()
         this.stopGuard()

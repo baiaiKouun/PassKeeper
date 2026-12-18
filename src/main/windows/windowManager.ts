@@ -4,6 +4,7 @@ import {
   Tray,
   nativeImage,
   screen,
+  type Point,
   type Rectangle,
   type WebContents
 } from 'electron'
@@ -26,6 +27,7 @@ const TITLE_BAR_HEIGHT = 40
 // card is 160x123 DIP. The padding leaves room for the card's soft shadow.
 const TRAY_MENU_WIDTH = 184
 const TRAY_MENU_HEIGHT = 145
+const MINI_MENU_HEIGHT = 111
 const TRAY_MENU_PAD_X = 12
 const TRAY_MENU_PAD_TOP = 8
 const TRAY_MENU_PAD_BOTTOM = 14
@@ -55,7 +57,9 @@ export class WindowManager {
   private window: BrowserWindow | null = null
   private tray: Tray | null = null
   private trayMenuWindow: BrowserWindow | null = null
+  private menuSource: 'tray' | 'mini' = 'tray'
   private trayMenuVisible = false
+  private menuReady = false
   private trayClickGuardUntil = 0
   private trayMenuTimer: ReturnType<typeof setTimeout> | null = null
   private theme: EffectiveTheme = 'light'
@@ -162,14 +166,14 @@ export class WindowManager {
 
   /** Routes an action picked in the custom tray popup. */
   handleTrayAction(action: TrayMenuAction): void {
-    if (action === 'quit') {
-      this.hideTrayMenu()
-      this.quit()
-      return
-    }
+    if (!this.trayMenuVisible) return
+    const source = this.menuSource
     this.hideTrayMenu()
-    if (action === 'settings') this.showWithTarget('settings')
-    else this.show()
+    if (action === 'quit') this.quit()
+    else if (source === 'mini') {
+      if (action === 'hideMini') this.getWindow()?.webContents.send('mini:hideRequested')
+    } else if (action === 'settings') this.showWithTarget('settings')
+    else if (action === 'show') this.show()
   }
 
   hideTrayMenu(): void {
@@ -278,17 +282,20 @@ export class WindowManager {
     // Pre-create the popup once the cursor reaches the icon so the first
     // right-click opens without waiting for a renderer to spin up.
     this.tray.on('mouse-enter', () => {
-      this.ensureTrayMenuWindow()
+      if (!this.trayMenuVisible) this.ensureTrayMenuWindow()
     })
   }
 
-  private ensureTrayMenuWindow(): BrowserWindow | null {
+  private ensureTrayMenuWindow(source: 'tray' | 'mini' = 'tray'): BrowserWindow {
     if (this.trayMenuWindow && !this.trayMenuWindow.isDestroyed()) {
-      return this.trayMenuWindow
+      if (source === this.menuSource) return this.trayMenuWindow
+      this.hideTrayMenu()
+      this.trayMenuWindow.destroy()
     }
+    this.menuSource = source
     const win = new BrowserWindow({
       width: TRAY_MENU_WIDTH,
-      height: TRAY_MENU_HEIGHT,
+      height: source === 'mini' ? MINI_MENU_HEIGHT : TRAY_MENU_HEIGHT,
       show: false,
       frame: false,
       transparent: true,
@@ -305,6 +312,7 @@ export class WindowManager {
       title: '密码存储器',
       webPreferences: {
         preload: join(__dirname, '../preload/trayMenu.js'),
+        additionalArguments: [`--passkeeper-menu-theme=${this.theme}`],
         contextIsolation: true,
         sandbox: true,
         nodeIntegration: false,
@@ -317,10 +325,16 @@ export class WindowManager {
       }
     })
     this.trayMenuWindow = win
+    this.menuReady = false
+    win.once('ready-to-show', () => {
+      if (this.trayMenuWindow !== win || win.isDestroyed()) return
+      this.menuReady = true
+      if (this.trayMenuVisible) this.activateMenu(win)
+    })
     win.setAlwaysOnTop(true, 'pop-up-menu')
     win.on('blur', () => {
       if (!this.trayMenuVisible || this.trayMenuWindow !== win) return
-      const rect = this.resolveTrayRect()
+      const rect = source === 'tray' ? this.resolveTrayRect() : null
       const { x, y } = screen.getCursorScreenPoint()
       const onIcon =
         rect && x >= rect.x && x < rect.x + rect.width && y >= rect.y && y < rect.y + rect.height
@@ -338,26 +352,28 @@ export class WindowManager {
       this.trayMenuVisible = false
     })
     win.on('closed', () => {
-      this.clearTrayMenuTimer()
       if (this.trayMenuWindow === win) {
+        this.clearTrayMenuTimer()
         this.trayMenuWindow = null
         this.trayMenuVisible = false
       }
     })
     if (!app.isPackaged && process.env['ELECTRON_RENDERER_URL']) {
       const devBase = process.env['ELECTRON_RENDERER_URL'].replace(/\/+$/, '')
-      void win.loadURL(`${devBase}/tray-menu.html`)
+      void win.loadURL(`${devBase}/tray-menu.html#${source}`)
     } else {
-      void win.loadFile(join(__dirname, '../renderer/tray-menu.html')).catch((error) => {
-        console.error('tray menu load failed', error)
-      })
+      void win
+        .loadFile(join(__dirname, '../renderer/tray-menu.html'), { hash: source })
+        .catch((error) => {
+          console.error('tray menu load failed', error)
+        })
     }
     return win
   }
 
   private openTrayMenu(bounds?: Rectangle): void {
     // Right-clicking the tray icon while the popup is open closes it.
-    if (this.trayMenuVisible) {
+    if (this.trayMenuVisible && this.menuSource === 'tray') {
       this.hideTrayMenu()
       return
     }
@@ -366,7 +382,6 @@ export class WindowManager {
       return
     }
     const win = this.ensureTrayMenuWindow()
-    if (!win) return
     const rect = this.resolveTrayRect(bounds)
     const position = this.trayMenuPosition(rect)
     win.setBounds({
@@ -375,9 +390,37 @@ export class WindowManager {
       width: TRAY_MENU_WIDTH,
       height: TRAY_MENU_HEIGHT
     })
-    this.sendTrayTheme()
+    this.showMenu(win)
+  }
+
+  openMiniMenu(cursor: Point): void {
+    const win = this.ensureTrayMenuWindow('mini')
+    const area = screen.getDisplayNearestPoint(cursor).workArea
+    const x =
+      cursor.x + TRAY_MENU_WIDTH <= area.x + area.width ? cursor.x : cursor.x - TRAY_MENU_WIDTH
+    const y =
+      cursor.y + MINI_MENU_HEIGHT <= area.y + area.height ? cursor.y : cursor.y - MINI_MENU_HEIGHT
+    win.setBounds({
+      x: Math.max(area.x, x),
+      y: Math.max(area.y, y),
+      width: TRAY_MENU_WIDTH,
+      height: MINI_MENU_HEIGHT
+    })
+    this.showMenu(win)
+  }
+
+  hideMiniMenu(): void {
+    if (this.menuSource === 'mini') this.hideTrayMenu()
+  }
+
+  private showMenu(win: BrowserWindow): void {
     this.trayMenuVisible = true
     this.clearTrayMenuTimer()
+    if (this.menuReady) this.activateMenu(win)
+  }
+
+  private activateMenu(win: BrowserWindow): void {
+    this.sendTrayTheme()
     this.trayMenuTimer = setTimeout(() => {
       this.trayMenuTimer = null
       if (!this.trayMenuVisible || win.isDestroyed() || win.isFocused()) return
@@ -388,7 +431,7 @@ export class WindowManager {
         } catch {}
       }
     }, TRAY_MENU_ACTIVATE_DELAY_MS)
-    win.showInactive()
+    if (!win.isVisible()) win.showInactive()
   }
 
   private clearTrayMenuTimer(): void {

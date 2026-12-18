@@ -183,6 +183,14 @@ export default function App() {
     [settings, showToast]
   )
 
+  useEffect(
+    () =>
+      window.passkeeper.onHideMiniRequested(() => {
+        void updateSettings({ miniWidget: false })
+      }),
+    [updateSettings]
+  )
+
   const handleToggleTheme = useCallback(() => {
     const next: ThemeMode = effectiveTheme === 'dark' ? 'light' : 'dark'
     void updateSettings({ themeMode: next })
@@ -628,7 +636,7 @@ export default function App() {
         <ConfirmDialog
           open={deleting !== null}
           title="删除密码"
-          description={deleting ? `确定删除「${deleting.title}」吗？删除后无法恢复。` : ''}
+          description={deleting ? `确定删除「${deleting.title}」吗？删除后无法恢复` : ''}
           confirmLabel="删除"
           danger
           busy={deleteBusy}

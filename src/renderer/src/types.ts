@@ -14,6 +14,7 @@ export interface PasswordItem {
   id: string
   title: string
   username: string
+  hasPassword: boolean
   favorite: boolean
   icon?: string
   symbol: string

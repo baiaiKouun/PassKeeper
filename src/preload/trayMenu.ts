@@ -5,16 +5,18 @@ import type { TrayMenuAction, TrayMenuApi } from '../shared/trayMenuApi'
 // Cache the latest theme at preload time so the renderer never misses a
 // message sent before React mounts (the main process pushes the theme right
 // before showing the popup).
-let currentTheme: EffectiveTheme | null = null
+let currentTheme: EffectiveTheme = process.argv.includes('--passkeeper-menu-theme=dark')
+  ? 'dark'
+  : 'light'
 
 ipcRenderer.on('tray:theme', (_event, theme: unknown) => {
   if (theme === 'light' || theme === 'dark') currentTheme = theme
 })
 
 const api: TrayMenuApi = {
-  getTheme: () => currentTheme ?? 'light',
+  getTheme: () => currentTheme,
   onTheme: (callback: (theme: EffectiveTheme) => void) => {
-    if (currentTheme !== null) callback(currentTheme)
+    callback(currentTheme)
     const listener = (_event: IpcRendererEvent, theme: EffectiveTheme) => {
       if (theme === 'light' || theme === 'dark') callback(theme)
     }
@@ -24,7 +26,8 @@ const api: TrayMenuApi = {
     }
   },
   select: (action: TrayMenuAction) => {
-    if (action !== 'show' && action !== 'settings' && action !== 'quit') return
+    if (action !== 'show' && action !== 'settings' && action !== 'hideMini' && action !== 'quit')
+      return
     ipcRenderer.send('tray:select', action)
   },
   close: () => {

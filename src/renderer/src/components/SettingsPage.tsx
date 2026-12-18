@@ -26,15 +26,15 @@ type DialogKind = 'enable' | 'change' | 'disable' | null
 function mapPasswordError(code?: string): string {
   switch (code) {
     case 'WRONG_PASSWORD':
-      return '登录密码错误，请重试。'
+      return '登录密码错误，请重试'
     case 'INVALID_PASSWORD':
-      return '登录密码至少 8 个字符。'
+      return '登录密码至少 8 个字符'
     case 'DPAPI_UNAVAILABLE':
-      return '当前系统无法使用 Windows 账户保护。'
+      return '当前系统无法使用 Windows 账户保护'
     case 'SAVE_FAILED':
-      return '保存失败，请检查磁盘空间或文件权限后重试。'
+      return '保存失败，请检查磁盘空间或文件权限后重试'
     default:
-      return '操作失败，请重试。'
+      return '操作失败，请重试'
   }
 }
 
@@ -81,15 +81,15 @@ function MasterPasswordDialog({ open, variant, onOpenChange, onSubmit }: MasterD
     event.preventDefault()
     if (busy) return
     if (!isEnable && current.length === 0) {
-      setError('请输入当前登录密码。')
+      setError('请输入当前登录密码')
       return
     }
     if (next.length < 8) {
-      setError('登录密码至少 8 个字符。')
+      setError('登录密码至少 8 个字符')
       return
     }
     if (next !== confirm) {
-      setError('两次输入的新登录密码不一致。')
+      setError('两次输入的新登录密码不一致')
       return
     }
     if (!ack) {
@@ -103,7 +103,7 @@ function MasterPasswordDialog({ open, variant, onOpenChange, onSubmit }: MasterD
     if (result.ok) {
       onOpenChange(false)
     } else {
-      setError(result.error ?? '操作失败，请重试。')
+      setError(result.error ?? '操作失败，请重试')
       if (result.error?.includes('当前登录密码')) setCurrent('')
     }
   }
@@ -232,8 +232,8 @@ function MasterPasswordDialog({ open, variant, onOpenChange, onSubmit }: MasterD
               />
               <span>
                 {isEnable
-                  ? '我已知晓：登录密码无法找回，请妥善保管。'
-                  : '我已知晓：修改后旧登录密码立即失效，新登录密码无法找回。'}
+                  ? '我已知晓：登录密码无法找回，请妥善保管'
+                  : '我已知晓：修改后旧登录密码立即失效，新登录密码无法找回'}
               </span>
             </label>
 
@@ -284,7 +284,7 @@ function DisablePasswordDialog({ open, onOpenChange, onSubmit }: DisableDialogPr
     event.preventDefault()
     if (busy) return
     if (!current) {
-      setError('请输入当前登录密码。')
+      setError('请输入当前登录密码')
       return
     }
     setBusy(true)
@@ -294,7 +294,7 @@ function DisablePasswordDialog({ open, onOpenChange, onSubmit }: DisableDialogPr
     if (result.ok) {
       onOpenChange(false)
     } else {
-      setError(result.error ?? '操作失败，请重试。')
+      setError(result.error ?? '操作失败，请重试')
       setCurrent('')
     }
   }

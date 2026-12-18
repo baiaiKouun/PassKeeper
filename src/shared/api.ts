@@ -40,6 +40,7 @@ export interface PasskeeperApi {
   cancelClosePrompt: () => void
   setOverlayDimmed: (dimmed: boolean) => void
 
+  onHideMiniRequested: (callback: () => void) => () => void
   onCloseRequested: (callback: () => void) => () => void
   onNavigate: (callback: (target: NavigateTarget) => void) => () => void
 }

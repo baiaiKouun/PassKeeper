@@ -22,8 +22,8 @@ export const MasterPasswordSchema = z.string().min(8, '至少 8 个字符').max(
 
 export const VaultItemEditableSchema = z.object({
   title: z.string().trim().min(1, '请输入名称').max(120, '名称过长'),
-  username: z.string().trim().max(200, '账号过长'),
-  password: z.string().min(1, '请输入密码').max(1024, '密码过长'),
+  username: z.string().trim().min(1, '请输入账号').max(200, '账号过长'),
+  password: z.string().max(1024, '密码过长').default(''),
   url: z.string().trim().max(400, '网址过长'),
   notes: z.string().max(2000, '备注过长'),
   icon: z
@@ -34,13 +34,13 @@ export const VaultItemEditableSchema = z.object({
     .optional()
 })
 
-export type VaultItemInput = z.infer<typeof VaultItemEditableSchema>
+export type VaultItemInput = z.input<typeof VaultItemEditableSchema>
 
 export const VaultItemSchema = z.object({
   id: z.string().min(1).max(64),
   title: z.string().trim().min(1).max(120),
   username: z.string().max(200),
-  password: z.string().min(1).max(1024),
+  password: z.string().max(1024),
   url: z.string().max(400),
   notes: z.string().max(2000),
   favorite: z.boolean(),
@@ -66,6 +66,7 @@ export interface VaultItemSummary {
   id: string
   title: string
   username: string
+  hasPassword: boolean
   favorite: boolean
   icon?: string
 }
@@ -75,6 +76,7 @@ export function toItemSummary(item: VaultItemFull): VaultItemSummary {
     id: item.id,
     title: item.title,
     username: item.username,
+    hasPassword: item.password.length > 0,
     favorite: item.favorite
   }
   if (item.icon) summary.icon = item.icon

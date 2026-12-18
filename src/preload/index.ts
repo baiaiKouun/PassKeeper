@@ -47,6 +47,11 @@ const api: PasskeeperApi = {
     ipcRenderer.send('window:setOverlayDimmed', dimmed)
   },
 
+  onHideMiniRequested: (callback) => {
+    const listener = () => callback()
+    ipcRenderer.on('mini:hideRequested', listener)
+    return () => ipcRenderer.removeListener('mini:hideRequested', listener)
+  },
   onCloseRequested: (callback: () => void) => {
     const listener = () => callback()
     ipcRenderer.on('window:close-requested', listener)

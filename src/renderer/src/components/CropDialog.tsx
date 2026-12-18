@@ -37,7 +37,7 @@ export function CropDialog({ open, imageSrc, onCancel, onConfirm }: CropDialogPr
       const dataUrl = await cropToIconDataUrl(imageSrc, pixels)
       onConfirm(dataUrl)
     } catch {
-      setError('处理图片失败，请换一张图片重试。')
+      setError('处理图片失败，请换一张图片重试')
     } finally {
       setBusy(false)
     }

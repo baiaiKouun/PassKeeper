@@ -1,6 +1,6 @@
 import type { EffectiveTheme } from './contracts'
 
-export type TrayMenuAction = 'show' | 'settings' | 'quit'
+export type TrayMenuAction = 'show' | 'settings' | 'hideMini' | 'quit'
 
 export interface TrayMenuApi {
   getTheme: () => EffectiveTheme

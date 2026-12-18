@@ -1,12 +1,14 @@
 import { Tooltip } from './Tooltip'
 
 interface SecretDisplayProps {
+  hasPassword: boolean
   revealed: boolean
   plaintext?: string | null
   onCopy: () => void
 }
 
-export function SecretDisplay({ revealed, plaintext, onCopy }: SecretDisplayProps) {
+export function SecretDisplay({ hasPassword, revealed, plaintext, onCopy }: SecretDisplayProps) {
+  if (!hasPassword) return <span className="pk-item-user">未设置密码</span>
   if (revealed && plaintext != null) {
     return (
       <Tooltip label="点击复制密码">

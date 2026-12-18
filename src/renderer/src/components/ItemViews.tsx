@@ -51,6 +51,7 @@ function EyeButton({
   revealed,
   onReveal
 }: Pick<ItemViewProps, 'item' | 'revealed' | 'onReveal'>) {
+  if (!item.hasPassword) return null
   return (
     <button
       type="button"
@@ -118,7 +119,12 @@ export function PasswordRowView({
         <div className="pk-item-user">{item.username || '—'}</div>
       </div>
       <div className="pk-row-secret">
-        <SecretDisplay revealed={revealed} plaintext={plaintext} onCopy={() => onCopy(item)} />
+        <SecretDisplay
+          hasPassword={item.hasPassword}
+          revealed={revealed}
+          plaintext={plaintext}
+          onCopy={() => onCopy(item)}
+        />
       </div>
       <div className="pk-row-actions">
         <HeartButton item={item} onFavorite={onFavorite} />
@@ -154,7 +160,12 @@ export function PasswordCardView({
         <HeartButton item={item} onFavorite={onFavorite} />
       </div>
       <div className="pk-card-bottom">
-        <SecretDisplay revealed={revealed} plaintext={plaintext} onCopy={() => onCopy(item)} />
+        <SecretDisplay
+          hasPassword={item.hasPassword}
+          revealed={revealed}
+          plaintext={plaintext}
+          onCopy={() => onCopy(item)}
+        />
         <div className="pk-card-actions">
           <EyeButton item={item} revealed={revealed} onReveal={onReveal} />
           <MoreButton item={item} onEdit={onEdit} onDelete={onDelete} onOpenChange={setMenuOpen} />

@@ -79,7 +79,7 @@ app.whenReady().then(async () => {
     version: app.getVersion(),
     dpapi: makeDpapiAdapter()
   })
-  mini = new MiniWindowManager()
+  mini = new MiniWindowManager(windows)
   registerIpcHandlers(vaultService, windows, mini, { anchorDir })
   windows.createWindow()
 
