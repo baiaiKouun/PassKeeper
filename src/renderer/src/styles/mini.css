@@ -1,0 +1,197 @@
+:root {
+  color-scheme: light;
+  --mini-tile: #fcfaf5;
+  --mini-tile-border: rgba(122, 108, 84, 0.24);
+  --mini-icon: #5d5f55;
+  --mini-hover-bg: rgba(122, 108, 84, 0.12);
+  --mini-hover-ink: #484a40;
+  --mini-focus-ring: rgba(93, 95, 85, 0.45);
+  --mini-divider: rgba(93, 95, 85, 0.3);
+  --mini-shadow: 0 4px 9px rgba(60, 48, 30, 0.18), 0 1px 2px rgba(74, 62, 43, 0.08);
+}
+
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --mini-tile: #303831;
+  --mini-tile-border: rgba(226, 219, 199, 0.16);
+  --mini-icon: #d6d2c4;
+  --mini-hover-bg: rgba(226, 219, 199, 0.14);
+  --mini-hover-ink: #ece8da;
+  --mini-focus-ring: rgba(214, 210, 196, 0.42);
+  --mini-divider: rgba(214, 210, 196, 0.26);
+  --mini-shadow: 0 4px 9px rgba(0, 0, 0, 0.42), 0 1px 2px rgba(0, 0, 0, 0.3);
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#root {
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  overflow: hidden;
+  background: transparent !important;
+}
+
+body {
+  font-family: "Segoe UI Variable Text", "Segoe UI", "Microsoft YaHei UI", "Microsoft YaHei",
+    "PingFang SC", sans-serif;
+  user-select: none;
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+
+button {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+button:focus-visible {
+  outline: 2px solid var(--mini-focus-ring);
+  outline-offset: -2px;
+}
+
+/* Fixed 164x76 window: 14px transparent padding around the 136x48 capsule slot. */
+.pk-mini-root {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  width: 100%;
+  height: 100%;
+  padding: 14px;
+}
+
+.pk-mini {
+  display: flex;
+  align-items: center;
+  width: 48px;
+  height: 48px;
+  overflow: hidden;
+  cursor: grab;
+  touch-action: none;
+  background: var(--mini-tile);
+  border-radius: 999px;
+  box-shadow: var(--mini-shadow), inset 0 0 0 1px var(--mini-tile-border);
+  transition:
+    width 260ms cubic-bezier(0.32, 0.72, 0, 1),
+    background 160ms ease;
+}
+
+.pk-mini.is-expanded {
+  width: 136px;
+}
+
+.pk-mini.is-dragging {
+  cursor: grabbing;
+}
+
+.pk-mini-mark {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  color: var(--mini-icon);
+  border-radius: 50%;
+  transition:
+    color 160ms ease,
+    transform 160ms ease;
+}
+
+.pk-mini-mark:active {
+  transform: scale(0.94);
+}
+
+.pk-mini-actions {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 1px;
+  width: 0;
+  padding: 0;
+  overflow: hidden;
+  opacity: 0;
+  pointer-events: none;
+  transition:
+    width 260ms cubic-bezier(0.32, 0.72, 0, 1),
+    padding 260ms cubic-bezier(0.32, 0.72, 0, 1),
+    opacity 120ms linear;
+}
+
+.pk-mini.is-expanded .pk-mini-actions {
+  width: 88px;
+  padding: 0 1px 0 2px;
+  opacity: 1;
+  pointer-events: auto;
+  transition:
+    width 260ms cubic-bezier(0.32, 0.72, 0, 1),
+    padding 260ms cubic-bezier(0.32, 0.72, 0, 1),
+    opacity 160ms ease 70ms;
+}
+
+.pk-mini-divider {
+  flex: none;
+  width: 1px;
+  height: 14px;
+  border-radius: 1px;
+  background: var(--mini-divider);
+}
+
+/* Hover/selected hint: a compact capsule-shaped highlight (same 999px pill
+   rounding as the widget) that is smaller than the 40px hit area and sits
+   inside the capsule's outline without touching the dividers. */
+.pk-mini-btn {
+  position: relative;
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  color: var(--mini-icon);
+  border-radius: 999px;
+  transition:
+    color 160ms ease,
+    transform 160ms ease;
+}
+
+.pk-mini-btn::before {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 36px;
+  height: 30px;
+  border-radius: 999px;
+  background: transparent;
+  transform: translate(-50%, -50%);
+  transition: background 160ms ease;
+  pointer-events: none;
+  content: "";
+}
+
+.pk-mini-btn > svg {
+  position: relative;
+}
+
+.pk-mini-btn:hover,
+.pk-mini-btn:focus-visible {
+  color: var(--mini-hover-ink);
+}
+
+.pk-mini-btn:hover::before,
+.pk-mini-btn:focus-visible::before {
+  background: var(--mini-hover-bg);
+}
+
+.pk-mini-btn:active {
+  transform: scale(0.92);
+}

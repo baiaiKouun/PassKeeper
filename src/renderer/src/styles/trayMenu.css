@@ -1,0 +1,130 @@
+:root {
+  color-scheme: light;
+  --menu-surface: #fcfaf5;
+  --menu-border: #d9d0bf;
+  --menu-text: #27312b;
+  --menu-highlight-bg: rgba(63, 107, 85, 0.1);
+  --menu-highlight-ink: #2f5643;
+  --menu-sep: #e7e0d2;
+  --menu-shadow: 0 4px 14px rgba(45, 38, 28, 0.16), 0 1px 4px rgba(45, 38, 28, 0.08);
+}
+
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --menu-surface: #313a32;
+  --menu-border: #465247;
+  --menu-text: #e8e4d8;
+  --menu-highlight-bg: rgba(126, 174, 144, 0.16);
+  --menu-highlight-ink: #d6e8da;
+  --menu-sep: #3f4a40;
+  --menu-shadow: 0 5px 16px rgba(0, 0, 0, 0.44), 0 1px 4px rgba(0, 0, 0, 0.3);
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#root {
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  overflow: hidden;
+  background: transparent !important;
+}
+
+body {
+  font-family: "Segoe UI Variable Text", "Segoe UI", "Microsoft YaHei UI", "Microsoft YaHei",
+    "PingFang SC", sans-serif;
+  user-select: none;
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+
+button {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+}
+
+/* Window is 184x145 DIP: 12px side / 8px top / 14px bottom transparent padding
+   keeps room for the soft shadow around the 160x123 card. */
+.pk-tray-root {
+  width: 100%;
+  height: 100%;
+  outline: none;
+}
+
+.pk-tray-menu {
+  position: absolute;
+  top: 8px;
+  right: 12px;
+  bottom: 14px;
+  left: 12px;
+  display: flex;
+  flex-direction: column;
+  padding: 6px 5px;
+  background: var(--menu-surface);
+  border: 1px solid var(--menu-border);
+  border-radius: 12px;
+  box-shadow: var(--menu-shadow);
+  animation: tray-menu-in 140ms cubic-bezier(0.2, 0, 0, 1);
+}
+
+.pk-tray-item {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 9px;
+  width: 100%;
+  height: 34px;
+  padding: 0 10px;
+  color: var(--menu-text);
+  font-size: 12.5px;
+  line-height: 1;
+  text-align: left;
+  border-radius: 8px;
+  outline: none;
+  cursor: default;
+  transition:
+    background 110ms ease,
+    color 110ms ease;
+}
+
+.pk-tray-item.is-active {
+  background: var(--menu-highlight-bg);
+  color: var(--menu-highlight-ink);
+}
+
+.pk-tray-item svg {
+  flex: none;
+  opacity: 0.86;
+}
+
+.pk-tray-item.is-active svg {
+  opacity: 1;
+}
+
+.pk-tray-sep {
+  flex: none;
+  height: 1px;
+  margin: 4px 6px;
+  background: var(--menu-sep);
+}
+
+@keyframes tray-menu-in {
+  from {
+    opacity: 0;
+    transform: translateY(3px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}

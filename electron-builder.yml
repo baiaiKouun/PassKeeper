@@ -1,0 +1,43 @@
+appId: com.passkeeper.desktop
+productName: PassKeeper
+copyright: Copyright © 2026 PassKeeper Contributors
+directories:
+  output: release
+  buildResources: build
+files:
+  - out/**/*
+  - package.json
+extraResources:
+  - from: build/icon.ico
+    to: icon.ico
+  - from: native/mini-guard/build/Release/mini-guard.node
+    to: mini-guard.node
+asar: true
+asarUnpack:
+  - "node_modules/@node-rs/argon2/**"
+  - "node_modules/@node-rs/argon2-*/**"
+  - "**/*.node"
+npmRebuild: false
+publish: null
+win:
+  executableName: PassKeeper
+  icon: build/icon.ico
+  target:
+    - target: nsis
+      arch:
+        - x64
+  artifactName: PassKeeper-${version}-${arch}.${ext}
+nsis:
+  oneClick: false
+  perMachine: false
+  allowToChangeInstallationDirectory: true
+  createDesktopShortcut: true
+  createStartMenuShortcut: true
+  shortcutName: 密码存储器
+electronFuses:
+  runAsNode: false
+  enableCookieEncryption: true
+  enableNodeOptionsEnvironmentVariable: false
+  enableNodeCliInspectArguments: false
+  enableEmbeddedAsarIntegrityValidation: true
+  onlyLoadAppFromAsar: true
