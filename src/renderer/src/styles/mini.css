@@ -62,14 +62,26 @@ button:focus-visible {
   outline-offset: -2px;
 }
 
-/* Fixed 164x76 window: 14px transparent padding around the 136x48 capsule slot. */
 .pk-mini-root {
   display: flex;
   align-items: center;
   justify-content: flex-end;
-  width: 100%;
+  width: calc(50% + 38px);
   height: 100%;
   padding: 14px;
+}
+
+.pk-mini-root.is-right {
+  margin-left: auto;
+  justify-content: flex-start;
+}
+
+.pk-mini-root.is-right .pk-mini {
+  flex-direction: row-reverse;
+}
+
+.pk-mini-root.is-right .pk-mini-actions {
+  flex-direction: row-reverse;
 }
 
 .pk-mini {

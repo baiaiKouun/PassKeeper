@@ -118,7 +118,9 @@ export class MiniWindowManager {
     this.dragging = false
     this.pressing = false
     const bounds = win.getBounds()
-    this.applyPosition(place(bounds, screen.getDisplayNearestPoint(anchor(bounds))))
+    this.applyPosition(
+      place(bounds, screen.getDisplayNearestPoint(anchor(bounds)), screen.getAllDisplays())
+    )
     this.checkVisibilityGuard()
     this.startPolling()
     this.sendDragEnded()
@@ -223,10 +225,10 @@ export class MiniWindowManager {
     const guard = getMiniGuard()
     if (!guard) return
     const rect = this.pillRect ?? {
-      x: 0,
-      y: 0,
-      width: WINDOW_WIDTH,
-      height: WINDOW_HEIGHT
+      x: WINDOW_WIDTH / 2 - 24,
+      y: WINDOW_HEIGHT / 2 - 24,
+      width: 48,
+      height: 48
     }
     let state = 0
     try {
@@ -266,7 +268,9 @@ export class MiniWindowManager {
     const win = this.window
     if (!win || win.isDestroyed()) return
     const bounds = win.getBounds()
+    const directionChanged = next.expandRight !== this.placement?.expandRight
     this.placement = next
+    if (directionChanged) this.sendExpanded()
     if (
       bounds.x !== next.x ||
       bounds.y !== next.y ||
@@ -293,10 +297,11 @@ export class MiniWindowManager {
     const area = display.workArea
     return place(
       {
-        x: area.x + area.width - WINDOW_WIDTH,
+        x: area.x + area.width - (WINDOW_WIDTH + WINDOW_HEIGHT) / 2,
         y: area.y + (area.height - WINDOW_HEIGHT) / 2
       },
-      display
+      display,
+      screen.getAllDisplays()
     )
   }
 
@@ -417,7 +422,11 @@ export class MiniWindowManager {
 
   private sendExpanded(): void {
     if (!this.window || this.window.isDestroyed()) return
-    this.window.webContents.send('mini:expanded', this.expanded)
+    this.window.webContents.send(
+      'mini:expanded',
+      this.expanded,
+      this.placement?.expandRight ?? false
+    )
   }
 
   private sendDragEnded(): void {

@@ -13,6 +13,7 @@ export interface MiniRect {
 export interface MiniState {
   theme: EffectiveTheme
   expanded: boolean
+  expandRight: boolean
 }
 
 export interface MiniApi {
@@ -24,6 +25,6 @@ export interface MiniApi {
   open: (target: MiniTarget) => void
   getState: () => MiniState
   onTheme: (callback: (theme: EffectiveTheme) => void) => () => void
-  onExpanded: (callback: (expanded: boolean) => void) => () => void
+  onExpanded: (callback: (expanded: boolean, expandRight: boolean) => void) => () => void
   onDragEnded: (callback: () => void) => () => void
 }

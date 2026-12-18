@@ -6,11 +6,13 @@ import type { EffectiveTheme } from '../shared/contracts'
 // message sent before React mounts (e.g. theme sent on did-finish-load).
 let currentTheme: EffectiveTheme | null = null
 let currentExpanded: boolean | null = null
+let expandRight = false
 
 ipcRenderer.on('mini:theme', (_event, theme: unknown) => {
   if (theme === 'light' || theme === 'dark') currentTheme = theme
 })
-ipcRenderer.on('mini:expanded', (_event, expanded: unknown) => {
+ipcRenderer.on('mini:expanded', (_event, expanded: unknown, right: unknown) => {
+  expandRight = right === true
   if (typeof expanded === 'boolean') currentExpanded = expanded
 })
 
@@ -42,7 +44,8 @@ const api: MiniApi = {
   },
   getState: () => ({
     theme: currentTheme ?? 'light',
-    expanded: currentExpanded ?? false
+    expanded: currentExpanded ?? false,
+    expandRight
   }),
   onTheme: (callback: (theme: EffectiveTheme) => void) => {
     if (currentTheme !== null) callback(currentTheme)
@@ -54,10 +57,10 @@ const api: MiniApi = {
       ipcRenderer.removeListener('mini:theme', listener)
     }
   },
-  onExpanded: (callback: (expanded: boolean) => void) => {
-    if (currentExpanded !== null) callback(currentExpanded)
+  onExpanded: (callback: (expanded: boolean, right: boolean) => void) => {
+    if (currentExpanded !== null) callback(currentExpanded, expandRight)
     const listener = (_event: IpcRendererEvent, expanded: boolean) => {
-      if (typeof expanded === 'boolean') callback(expanded)
+      if (typeof expanded === 'boolean') callback(expanded, expandRight)
     }
     ipcRenderer.on('mini:expanded', listener)
     return () => {

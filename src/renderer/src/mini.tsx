@@ -18,7 +18,7 @@ import './styles/mini.css'
 const DRAG_THRESHOLD = 4
 const CLICK_SUPPRESS_MS = 180
 
-const DEFAULT_MINI_STATE: MiniState = { theme: 'light', expanded: false }
+const DEFAULT_MINI_STATE: MiniState = { theme: 'light', expanded: false, expandRight: false }
 
 interface PressState {
   pointerId: number
@@ -56,6 +56,7 @@ function MiniApp() {
   )
   const [theme, setTheme] = useState<EffectiveTheme>(initial.theme)
   const [expanded, setExpanded] = useState(initial.expanded)
+  const [expandRight, setExpandRight] = useState(initial.expandRight)
   const [dragging, setDragging] = useState(false)
 
   const capsuleRef = useRef<HTMLDivElement | null>(null)
@@ -102,7 +103,10 @@ function MiniApp() {
     const api = window.passkeeperMini
     if (!api) return
     const offTheme = api.onTheme((next) => setTheme(next))
-    const offExpanded = api.onExpanded((next) => setExpanded(next))
+    const offExpanded = api.onExpanded((next, right) => {
+      setExpandRight(right)
+      setExpanded(next)
+    })
     // The native move loop consumes the pointer events, so the main process
     // signals when the drag (and mouse release) is over.
     const offDragEnded = api.onDragEnded(() => {
@@ -123,7 +127,7 @@ function MiniApp() {
 
   useLayoutEffect(() => {
     scheduleReport()
-  }, [expanded, scheduleReport])
+  }, [expanded, expandRight, scheduleReport])
 
   useEffect(() => {
     const el = capsuleRef.current
@@ -215,7 +219,7 @@ function MiniApp() {
   }
 
   return (
-    <div className="pk-mini-root">
+    <div className={expandRight ? 'pk-mini-root is-right' : 'pk-mini-root'}>
       <div
         ref={capsuleRef}
         className={`pk-mini ${expanded ? 'is-expanded' : ''} ${dragging ? 'is-dragging' : ''}`}
