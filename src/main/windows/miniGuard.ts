@@ -12,10 +12,8 @@ export interface MiniGuardAddon {
     widthRatio: number,
     heightRatio: number
   ) => number
-  /** Samples the press point in physical screen pixels; `false` clears it. */
-  setPressing: (hwnd: Buffer, pressing: boolean) => void
-  /** Runs the native Windows move loop until the mouse is released. Blocks the caller. */
-  beginMove: (hwnd: Buffer) => boolean
+  watch: (hwnd?: Buffer) => number
+  beginMove: (hwnd: Buffer, xRatio: number, yRatio: number) => number
   /** Forces a popup window to the foreground; returns whether it succeeded. */
   focusWindow?: (hwnd: Buffer) => boolean
 }
@@ -42,7 +40,7 @@ export function getMiniGuard(): MiniGuardAddon | null {
       loaded &&
       typeof loaded === 'object' &&
       typeof (loaded as MiniGuardAddon).probe === 'function' &&
-      typeof (loaded as MiniGuardAddon).setPressing === 'function' &&
+      typeof (loaded as MiniGuardAddon).watch === 'function' &&
       typeof (loaded as MiniGuardAddon).beginMove === 'function'
     ) {
       cached = loaded as MiniGuardAddon

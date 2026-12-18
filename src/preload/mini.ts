@@ -23,8 +23,8 @@ const api: MiniApi = {
     if (typeof pressing !== 'boolean') return
     ipcRenderer.send('mini:setPressing', pressing)
   },
-  startNativeDrag: () => {
-    ipcRenderer.send('mini:startNativeDrag')
+  startNativeDrag: (x, y) => {
+    ipcRenderer.send('mini:startNativeDrag', x, y)
   },
   reportPillRect: (rect: MiniRect) => {
     if (!rect || typeof rect !== 'object') return

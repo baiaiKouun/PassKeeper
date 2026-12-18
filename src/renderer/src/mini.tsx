@@ -16,7 +16,6 @@ import { BrandMark } from './components/BrandMark'
 import './styles/mini.css'
 
 const DRAG_THRESHOLD = 4
-const LONG_PRESS_MS = 220
 const CLICK_SUPPRESS_MS = 180
 
 const DEFAULT_MINI_STATE: MiniState = { theme: 'light', expanded: false }
@@ -27,11 +26,9 @@ interface PressState {
   screenX: number
   screenY: number
   dragging: boolean
-  timer: number | null
+  clientX: number
+  clientY: number
 }
-
-// `screenX/screenY` are only used for the pointer-move drag threshold; the
-// native move loop anchors itself to the press point it sampled on pointerdown.
 
 function KeyMark({ size = 19 }: { size?: number }) {
   return (
@@ -90,10 +87,6 @@ function MiniApp() {
     const press = pressRef.current
     if (!press) return
     pressRef.current = null
-    if (press.timer !== null) {
-      window.clearTimeout(press.timer)
-      press.timer = null
-    }
     if (releaseCapture) {
       try {
         if (press.capture.hasPointerCapture?.(press.pointerId)) {
@@ -116,7 +109,6 @@ function MiniApp() {
       clearPress(true)
       setDragging(false)
       suppressClickUntilRef.current = Date.now() + CLICK_SUPPRESS_MS
-      window.passkeeperMini?.setPressing(false)
     })
     return () => {
       offTheme()
@@ -147,8 +139,6 @@ function MiniApp() {
         window.cancelAnimationFrame(reportFrameRef.current)
         reportFrameRef.current = 0
       }
-      const press = pressRef.current
-      if (press?.timer != null) window.clearTimeout(press.timer)
       pressRef.current = null
     }
   }, [])
@@ -159,18 +149,14 @@ function MiniApp() {
   }, [])
 
   const beginNativeDrag = useCallback((press: PressState) => {
-    if (press.timer !== null) {
-      window.clearTimeout(press.timer)
-      press.timer = null
-    }
     if (press.dragging) return
     press.dragging = true
     setDragging(true)
-    window.passkeeperMini?.startNativeDrag()
+    window.passkeeperMini?.startNativeDrag(press.clientX, press.clientY)
   }, [])
 
   const handlePointerDown = (event: PointerEvent<HTMLDivElement>) => {
-    if (event.button !== 0) return
+    if (event.button !== 0 || !event.isPrimary || pressRef.current) return
     const target = event.target as Element | null
     if (target?.closest('.pk-mini-btn')) return
     const capture = (target?.closest('.pk-mini-mark') ?? event.currentTarget) as Element
@@ -185,21 +171,16 @@ function MiniApp() {
       screenX: event.screenX,
       screenY: event.screenY,
       dragging: false,
-      timer: null
+      clientX: event.clientX,
+      clientY: event.clientY
     }
-    press.timer = window.setTimeout(() => {
-      if (pressRef.current !== press) return
-      beginNativeDrag(press)
-    }, LONG_PRESS_MS)
     pressRef.current = press
-    // Keep the window interactive for the whole press so the press point is
-    // recorded natively before the move loop starts.
     window.passkeeperMini?.setPressing(true)
   }
 
   const handlePointerMove = (event: PointerEvent<HTMLDivElement>) => {
     const press = pressRef.current
-    if (!press || press.dragging) return
+    if (!press || press.pointerId !== event.pointerId || press.dragging) return
     const dx = event.screenX - press.screenX
     const dy = event.screenY - press.screenY
     if (Math.hypot(dx, dy) < DRAG_THRESHOLD) return
@@ -241,6 +222,7 @@ function MiniApp() {
         onPointerDown={handlePointerDown}
         onPointerMove={handlePointerMove}
         onPointerUp={() => finishPress(false)}
+        onLostPointerCapture={() => finishPress(true)}
         onPointerCancel={() => finishPress(true)}
         onTransitionEnd={handleTransitionEnd}
       >

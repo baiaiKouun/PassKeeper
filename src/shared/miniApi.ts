@@ -19,7 +19,7 @@ export interface MiniApi {
   setExpanded: (expanded: boolean) => void
   setPressing: (pressing: boolean) => void
   /** Hand the held drag to the native Windows move loop; resolves via `onDragEnded`. */
-  startNativeDrag: () => void
+  startNativeDrag: (x: number, y: number) => void
   reportPillRect: (rect: MiniRect) => void
   open: (target: MiniTarget) => void
   getState: () => MiniState

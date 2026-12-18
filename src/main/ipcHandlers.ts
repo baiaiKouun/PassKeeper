@@ -165,9 +165,17 @@ export function registerIpcHandlers(
     mini.setPressing(pressing)
   })
 
-  ipcMain.on('mini:startNativeDrag', (event) => {
+  ipcMain.on('mini:startNativeDrag', (event, x: unknown, y: unknown) => {
     if (!mini.ownsWebContents(event.sender)) return
-    mini.startNativeDrag()
+    if (
+      typeof x !== 'number' ||
+      typeof y !== 'number' ||
+      !Number.isFinite(x) ||
+      !Number.isFinite(y)
+    ) {
+      return
+    }
+    mini.startNativeDrag(x, y)
   })
 
   ipcMain.on('mini:pillRect', (event, rect: unknown) => {

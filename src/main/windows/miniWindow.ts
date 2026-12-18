@@ -1,54 +1,21 @@
-import { app, BrowserWindow, screen, type WebContents } from 'electron'
+import { app, BrowserWindow, screen, type Point, type WebContents } from 'electron'
 import { readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import type { EffectiveTheme } from '../../shared/contracts'
 import type { MiniRect } from '../../shared/miniApi'
 import { getMiniGuard } from './miniGuard'
+import {
+  anchor,
+  place,
+  restore,
+  pointerState,
+  WINDOW_WIDTH,
+  WINDOW_HEIGHT,
+  type Placement
+} from './miniGeometry'
 
-/** Window geometry (DIP): capsule 48/136 x 48 plus 14px transparent padding for the shadow. */
-const WINDOW_WIDTH = 164
-const WINDOW_HEIGHT = 76
-// Windows' default timer granularity (~15.6ms) rounds a 16ms interval up to
-// ~31ms on some ticks; polling at 8ms lands on every tick instead, so
-// click-through toggling stays responsive without extra cost.
-const POINTER_POLL_MS = 8
-// How often the native guard checks for a foreground fullscreen app or a
-// foreign window covering the capsule. Cheap synchronous Win32 queries.
-const GUARD_POLL_MS = 300
 const POSITION_FILE = 'mini-window.json'
 
-interface Point {
-  x: number
-  y: number
-}
-
-interface DisplayBounds {
-  minX: number
-  minY: number
-  maxX: number
-  maxY: number
-}
-
-/**
- * Owns the optional desktop mini widget.
- *
- * A fixed-size transparent always-on-top window (164x76 DIP): expanding and
- * collapsing the capsule is a pure CSS animation, so the native window never
- * resizes. Dragging is handed to the native Windows move loop through
- * `mini-guard.node`, which keeps the grabbed spot under the cursor at native
- * smoothness (including across displays with different DPI scaling).
- *
- * Clicks pass through the transparent padding: the renderer reports the visible
- * capsule rect and the main process polls the cursor to toggle
- * setIgnoreMouseEvents. Expanding and collapsing are driven only by clicking
- * the mark (or opening a target), never by the pointer leaving the capsule.
- *
- * While another application runs fullscreen on the widget's own screen
- * (overlapping its capsule) or a foreign window covers the capsule, the widget
- * hides itself and restores when the obstruction is gone (state, position and
- * expanded flag are preserved). Fullscreen apps on other monitors never hide
- * it.
- */
 export class MiniWindowManager {
   private window: BrowserWindow | null = null
   private hwnd: Buffer | null = null
@@ -59,15 +26,16 @@ export class MiniWindowManager {
   private dragging = false
   private suppressed = false
   private readyToShow = false
-  private windowPos: Point = { x: 0, y: 0 }
+  private placement: Placement | null = null
   private pillRect: MiniRect | null = null
-  private pollTimer: ReturnType<typeof setInterval> | null = null
+  private pollTimer: ReturnType<typeof setTimeout> | null = null
   private guardTimer: ReturnType<typeof setInterval> | null = null
+  private eventTimer: ReturnType<typeof setTimeout> | null = null
+  private watchMessage = 0
+  private dragMessage = 0
   private mouseIgnored = true
-  private displayBounds: DisplayBounds | null = null
 
   constructor() {
-    this.refreshDisplayBounds()
     screen.on('display-added', this.handleDisplayChange)
     screen.on('display-removed', this.handleDisplayChange)
     screen.on('display-metrics-changed', this.handleDisplayChange)
@@ -79,33 +47,18 @@ export class MiniWindowManager {
       this.stopPolling()
       this.stopGuard()
       this.pressing = false
-      this.dragging = false
       this.suppressed = false
       this.expanded = false
-      this.nativePressing(false)
-      const win = this.window
-      if (win && !win.isDestroyed()) {
-        if (win.isVisible()) win.hide()
-        this.applyMouseIgnore(true)
-        this.sendExpanded()
-      }
+      this.applyMouseIgnore(true)
+      this.window?.hide()
+      this.sendExpanded()
       return
     }
-    if (!this.window || this.window.isDestroyed()) {
-      this.expanded = false
-      this.pressing = false
-      this.dragging = false
-      this.suppressed = false
-      this.createWindow()
-      this.startPolling()
-      this.startGuard()
-      return
-    }
-    this.showIfAllowed()
-    this.sendExpanded()
-    this.startPolling()
+    if (!this.window || this.window.isDestroyed()) this.createWindow()
     this.startGuard()
     this.checkVisibilityGuard()
+    this.showIfAllowed()
+    this.sendExpanded()
   }
 
   setTheme(theme: EffectiveTheme): void {
@@ -119,58 +72,60 @@ export class MiniWindowManager {
     this.sendExpanded()
   }
 
-  /**
-   * Keeps the window interactive for the whole pointer press and records the
-   * press point in the native module (physical screen pixels) so the upcoming
-   * native move anchors to the grabbed spot.
-   */
   setPressing(pressing: boolean): void {
+    if (this.dragging || !this.visible || this.suppressed) return
     this.pressing = pressing
-    if (pressing) this.applyMouseIgnore(false)
-    this.nativePressing(pressing)
+    if (pressing) {
+      this.stopPolling()
+      this.applyMouseIgnore(false)
+    } else {
+      this.checkVisibilityGuard()
+      this.startPolling()
+    }
   }
 
-  /**
-   * Runs the native Windows move loop. Blocks the main thread until the user
-   * releases the mouse; Electron's window bounds are updated by the loop, then
-   * the final position is clamped, persisted and the renderer is told the drag
-   * ended. When the native module is missing the drag simply ends immediately.
-   */
-  startNativeDrag(): void {
+  startNativeDrag(x: number, y: number): void {
     const win = this.window
     if (!win || win.isDestroyed() || this.dragging) return
-    if (!this.visible || this.suppressed || !this.pressing || !this.hwnd) {
-      this.finishNativeDrag()
-      return
-    }
     const guard = getMiniGuard()
-    if (!guard) {
-      this.finishNativeDrag()
+    if (!guard || !this.visible || this.suppressed || !this.pressing || !this.hwnd) {
+      this.setPressing(false)
+      this.sendDragEnded()
       return
     }
     this.dragging = true
     this.stopPolling()
-    this.applyMouseIgnore(false)
     try {
-      guard.beginMove(this.hwnd)
-    } catch {
-      // Treat native failures like an ended drag; state is still reset below.
+      this.dragMessage = guard.beginMove(this.hwnd, x / WINDOW_WIDTH, y / WINDOW_HEIGHT)
+      if (this.dragMessage) {
+        win.hookWindowMessage(this.dragMessage, () => {
+          setImmediate(() => {
+            if (win === this.window && this.dragging) this.finishNativeDrag(win)
+          })
+        })
+        return
+      }
+    } catch {}
+    this.finishNativeDrag(win)
+  }
+
+  private finishNativeDrag(win: BrowserWindow): void {
+    if (this.dragMessage && win.isWindowMessageHooked(this.dragMessage)) {
+      win.unhookWindowMessage(this.dragMessage)
     }
+    this.dragMessage = 0
     this.dragging = false
     this.pressing = false
-    this.nativePressing(false)
     const bounds = win.getBounds()
-    this.applyPosition({ x: bounds.x, y: bounds.y })
-    this.savePosition()
-    if (this.visible && !this.suppressed) {
-      this.startPolling()
-      this.checkVisibilityGuard()
-    }
+    this.applyPosition(place(bounds, screen.getDisplayNearestPoint(anchor(bounds))))
+    this.checkVisibilityGuard()
+    this.startPolling()
     this.sendDragEnded()
   }
 
   setPillRect(rect: MiniRect): void {
     this.pillRect = rect
+    this.startPolling()
   }
 
   ownsWebContents(contents: WebContents): boolean {
@@ -180,68 +135,83 @@ export class MiniWindowManager {
   }
 
   dispose(): void {
+    this.visible = false
     this.stopPolling()
     this.stopGuard()
-    this.nativePressing(false)
     screen.removeListener('display-added', this.handleDisplayChange)
     screen.removeListener('display-removed', this.handleDisplayChange)
     screen.removeListener('display-metrics-changed', this.handleDisplayChange)
     this.destroy()
   }
 
-  private finishNativeDrag(): void {
-    this.pressing = false
-    this.nativePressing(false)
-    if (this.visible) this.startPolling()
-    this.sendDragEnded()
-  }
-
-  private nativePressing(pressing: boolean): void {
-    const guard = getMiniGuard()
-    const win = this.window
-    if (!guard || !this.hwnd || !win || win.isDestroyed()) return
-    try {
-      guard.setPressing(this.hwnd, pressing)
-    } catch {
-      // Ignore native failures; drag will fall back to the current cursor.
-    }
-  }
-
-  /**
-   * Shows the widget once the page has painted its first frame and the
-   * visibility guard allows it. `ready-to-show` is the only show gate:
-   * `webContents.isLoading()` stays true through `did-finish-load` (it clears
-   * on `did-stop-loading`), so deferring on it can leave the widget hidden
-   * forever when `ready-to-show` arrives before `did-finish-load`.
-   */
   private showIfAllowed(): void {
     const win = this.window
-    if (!win || win.isDestroyed() || !this.visible || this.suppressed) return
-    if (!this.readyToShow || win.isVisible()) return
-    win.showInactive()
+    if (!win || win.isDestroyed() || !this.visible || this.suppressed || !this.readyToShow) return
+    if (!win.isVisible()) win.showInactive()
+    this.startPolling()
   }
 
   private startPolling(): void {
-    if (this.pollTimer !== null) return
-    this.pollTimer = setInterval(() => this.updatePointerState(), POINTER_POLL_MS)
+    if (
+      this.pollTimer !== null ||
+      !this.visible ||
+      this.suppressed ||
+      this.dragging ||
+      this.pressing ||
+      !this.placement ||
+      !this.pillRect ||
+      !this.window?.isVisible()
+    ) {
+      return
+    }
+    const { ignore, delay } = pointerState(
+      screen.getCursorScreenPoint(),
+      this.placement,
+      this.pillRect
+    )
+    this.applyMouseIgnore(ignore)
+    this.pollTimer = setTimeout(() => {
+      this.pollTimer = null
+      this.startPolling()
+    }, delay)
   }
 
   private stopPolling(): void {
-    if (this.pollTimer === null) return
-    clearInterval(this.pollTimer)
+    if (this.pollTimer !== null) clearTimeout(this.pollTimer)
     this.pollTimer = null
   }
 
   private startGuard(): void {
-    if (this.guardTimer !== null) return
-    this.guardTimer = setInterval(() => this.checkVisibilityGuard(), GUARD_POLL_MS)
-    this.checkVisibilityGuard()
+    const guard = getMiniGuard()
+    if (this.guardTimer !== null || !guard || !this.hwnd || !this.window) return
+    try {
+      this.watchMessage = guard.watch(this.hwnd)
+      if (this.watchMessage) {
+        this.window.hookWindowMessage(this.watchMessage, () => {
+          if (this.eventTimer !== null || this.dragging || !this.visible) return
+          this.eventTimer = setTimeout(() => {
+            this.eventTimer = null
+            this.checkVisibilityGuard()
+          }, 40)
+        })
+      }
+    } catch {
+      this.stopGuard()
+    }
+    this.guardTimer = setInterval(() => this.checkVisibilityGuard(), this.watchMessage ? 1500 : 300)
   }
 
   private stopGuard(): void {
-    if (this.guardTimer === null) return
-    clearInterval(this.guardTimer)
+    if (this.guardTimer !== null) clearInterval(this.guardTimer)
+    if (this.eventTimer !== null) clearTimeout(this.eventTimer)
     this.guardTimer = null
+    this.eventTimer = null
+    if (this.watchMessage) {
+      getMiniGuard()?.watch()
+      if (this.window && !this.window.isDestroyed())
+        this.window.unhookWindowMessage(this.watchMessage)
+      this.watchMessage = 0
+    }
   }
 
   private checkVisibilityGuard(): void {
@@ -289,86 +259,56 @@ export class MiniWindowManager {
     }
     if (!this.visible) return
     this.showIfAllowed()
-    this.startPolling()
   }
 
-  private applyPosition(position: Point): void {
+  private applyPosition(next: Placement): void {
     const win = this.window
     if (!win || win.isDestroyed()) return
-    const next = this.clampToDisplays(position)
-    if (next.x === this.windowPos.x && next.y === this.windowPos.y) return
-    this.windowPos = next
-    win.setBounds({ x: next.x, y: next.y, width: WINDOW_WIDTH, height: WINDOW_HEIGHT }, false)
-  }
-
-  private refreshDisplayBounds(): void {
-    let minX = Infinity
-    let minY = Infinity
-    let maxX = -Infinity
-    let maxY = -Infinity
-    for (const display of screen.getAllDisplays()) {
-      minX = Math.min(minX, display.bounds.x)
-      minY = Math.min(minY, display.bounds.y)
-      maxX = Math.max(maxX, display.bounds.x + display.bounds.width)
-      maxY = Math.max(maxY, display.bounds.y + display.bounds.height)
+    const bounds = win.getBounds()
+    this.placement = next
+    if (
+      bounds.x !== next.x ||
+      bounds.y !== next.y ||
+      Math.abs(bounds.width - WINDOW_WIDTH) > 1 ||
+      Math.abs(bounds.height - WINDOW_HEIGHT) > 1
+    ) {
+      win.setBounds({ x: next.x, y: next.y, width: WINDOW_WIDTH, height: WINDOW_HEIGHT }, false)
     }
-    if (!Number.isFinite(minX) || !Number.isFinite(minY)) return
-    this.displayBounds = { minX, minY, maxX, maxY }
-  }
-
-  private clampToDisplays(position: Point): Point {
-    let bounds = this.displayBounds
-    if (!bounds) {
-      this.refreshDisplayBounds()
-      bounds = this.displayBounds
-    }
-    if (!bounds) return position
-    const maxPosX = Math.max(bounds.minX, bounds.maxX - WINDOW_WIDTH)
-    const maxPosY = Math.max(bounds.minY, bounds.maxY - WINDOW_HEIGHT)
-    return {
-      x: Math.round(Math.min(Math.max(position.x, bounds.minX), maxPosX)),
-      y: Math.round(Math.min(Math.max(position.y, bounds.minY), maxPosY))
-    }
-  }
-
-  private defaultPosition(): Point {
-    const area = screen.getPrimaryDisplay().workArea
-    return this.clampToDisplays({
-      x: area.x + area.width - WINDOW_WIDTH,
-      y: area.y + Math.round((area.height - WINDOW_HEIGHT) / 2)
-    })
+    try {
+      writeFileSync(this.positionFile(), JSON.stringify(next))
+    } catch {}
   }
 
   private positionFile(): string {
     return join(app.getPath('userData'), POSITION_FILE)
   }
 
-  private loadSavedPosition(): Point | null {
+  private loadPosition(): Placement {
     try {
-      const data: unknown = JSON.parse(readFileSync(this.positionFile(), 'utf8'))
-      if (data && typeof data === 'object') {
-        const { x, y } = data as Record<string, unknown>
-        if (
-          typeof x === 'number' &&
-          typeof y === 'number' &&
-          Number.isFinite(x) &&
-          Number.isFinite(y)
-        ) {
-          return { x, y }
-        }
-      }
-    } catch {
-      // Ignore missing or corrupt position file.
-    }
-    return null
+      const data = JSON.parse(readFileSync(this.positionFile(), 'utf8'))
+      if (Number.isFinite(data?.x) && Number.isFinite(data?.y)) return this.restorePosition(data)
+    } catch {}
+    const display = screen.getPrimaryDisplay()
+    const area = display.workArea
+    return place(
+      {
+        x: area.x + area.width - WINDOW_WIDTH,
+        y: area.y + (area.height - WINDOW_HEIGHT) / 2
+      },
+      display
+    )
   }
 
-  private savePosition(): void {
-    try {
-      writeFileSync(this.positionFile(), JSON.stringify(this.windowPos))
-    } catch {
-      // Ignore write failures; position is a convenience.
-    }
+  private restorePosition(position: Point & Partial<Placement>): Placement {
+    return restore(position, screen.getAllDisplays(), (point) =>
+      screen.getDisplayNearestPoint(point)
+    )
+  }
+
+  private readonly handleDisplayChange = (): void => {
+    if (this.dragging || !this.window || !this.placement) return
+    this.applyPosition(this.restorePosition(this.placement))
+    this.checkVisibilityGuard()
   }
 
   private applyMouseIgnore(ignore: boolean): void {
@@ -379,44 +319,9 @@ export class MiniWindowManager {
     win.setIgnoreMouseEvents(ignore)
   }
 
-  private updatePointerState(): void {
-    const win = this.window
-    if (!win || win.isDestroyed() || !this.visible || !win.isVisible() || this.suppressed) return
-    if (this.dragging || this.pressing) {
-      this.applyMouseIgnore(false)
-      return
-    }
-    const rect = this.pillRect
-    if (!rect) return
-    const origin = this.windowPos
-    const pill = {
-      x: origin.x + rect.x,
-      y: origin.y + rect.y,
-      width: rect.width,
-      height: rect.height
-    }
-    const cursor = screen.getCursorScreenPoint()
-    const inside =
-      cursor.x >= pill.x &&
-      cursor.x <= pill.x + pill.width &&
-      cursor.y >= pill.y &&
-      cursor.y <= pill.y + pill.height
-    this.applyMouseIgnore(!inside)
-  }
-
-  private readonly handleDisplayChange = (): void => {
-    this.refreshDisplayBounds()
-    if (this.dragging || this.pressing) return
-    const win = this.window
-    if (!win || win.isDestroyed() || win.webContents.isLoading()) return
-    this.applyPosition(this.windowPos)
-    this.savePosition()
-  }
-
   private createWindow(): void {
-    const saved = this.loadSavedPosition()
-    const position = saved ? this.clampToDisplays(saved) : this.defaultPosition()
-    this.windowPos = position
+    const position = this.loadPosition()
+    this.placement = position
     const win = new BrowserWindow({
       x: position.x,
       y: position.y,
@@ -447,7 +352,6 @@ export class MiniWindowManager {
         nodeIntegrationInWorker: false,
         webviewTag: false,
         spellcheck: false,
-        backgroundThrottling: false,
         webSecurity: true,
         allowRunningInsecureContent: false,
         devTools: !app.isPackaged
@@ -466,12 +370,19 @@ export class MiniWindowManager {
 
     win.on('closed', () => {
       if (this.window === win) {
+        this.stopPolling()
+        this.stopGuard()
+        this.dragging = false
+        this.pressing = false
+        this.pillRect = null
+        this.dragMessage = 0
         this.window = null
         this.hwnd = null
       }
     })
     win.once('ready-to-show', () => {
       this.readyToShow = true
+      this.checkVisibilityGuard()
       this.showIfAllowed()
     })
     win.webContents.on('did-finish-load', () => {

@@ -1,19 +1,9 @@
-// Native helpers for the desktop mini widget.
-//
-// Two small, independent capabilities share one module:
-//   1. probe(): foreground-fullscreen and topmost-occlusion detection, so the
-//      widget can hide while another app covers it or runs fullscreen.
-//   2. setPressing()/beginMove(): drag the frameless window through the native
-//      Windows move loop (the same loop Electron's -webkit-app-region uses),
-//      which stays smooth across DPI boundaries and high refresh displays.
-//
-// Everything here is synchronous, stack-only, and Windows-only.
-
 #include <node_api.h>
 
 #define WIN32_LEAN_AND_MEAN
 #include <windows.h>
 #include <dwmapi.h>
+#include <commctrl.h>
 
 #include <cmath>
 #include <cstring>
@@ -26,13 +16,6 @@ constexpr int STATE_COVERED = 2;
 constexpr int COVER_PERCENT = 60;
 constexpr LONG FULLSCREEN_TOLERANCE = 2;
 
-// Per-press drag anchor. The pointer press point is sampled here in physical
-// screen pixel coordinates (GetCursorPos) rather than forwarded from the
-// renderer, so mixed-DPI multi-monitor setups keep the grabbed spot anchored.
-HWND gPressHwnd = nullptr;
-POINT gPressPoint = {0, 0};
-bool gPressActive = false;
-
 HWND hwndFromValue(napi_env env, napi_value value) {
   void* data = nullptr;
   size_t length = 0;
@@ -43,12 +26,6 @@ HWND hwndFromValue(napi_env env, napi_value value) {
   HWND hwnd = nullptr;
   std::memcpy(&hwnd, data, sizeof(HWND));
   return hwnd;
-}
-
-bool getArgBool(napi_env env, napi_value value) {
-  bool result = false;
-  if (napi_get_value_bool(env, value, &result) != napi_ok) return false;
-  return result;
 }
 
 double getArgDouble(napi_env env, napi_value value, double fallback) {
@@ -121,6 +98,8 @@ LONG rectArea(const RECT& rect) {
 }
 
 bool coversMonitor(HWND hwnd, LONG tolerance) {
+  if (IsZoomed(hwnd) && (GetWindowLongPtrW(hwnd, GWL_STYLE) & WS_CAPTION) == WS_CAPTION)
+    return false;
   RECT window = {0, 0, 0, 0};
   if (!getVisibleBounds(hwnd, window)) return false;
   HMONITOR monitor = MonitorFromWindow(hwnd, MONITOR_DEFAULTTONEAREST);
@@ -182,6 +161,24 @@ int probeWindow(HWND own, double xRatio, double yRatio, double widthRatio, doubl
     }
   }
 
+  POINT center = {visible.left + (visible.right - visible.left) / 2,
+                  visible.top + (visible.bottom - visible.top) / 2};
+  if (foreground && MonitorFromWindow(foreground, MONITOR_DEFAULTTONEAREST) !=
+                        MonitorFromPoint(center, MONITOR_DEFAULTTONEAREST)) {
+    for (HWND h = GetTopWindow(nullptr); h; h = GetWindow(h, GW_HWNDNEXT)) {
+      if (h == own || !IsWindowVisible(h) || IsIconic(h)) continue;
+      RECT frame;
+      if (!getVisibleBounds(h, frame) || !PtInRect(&frame, center)) continue;
+      if (isShellWindow(h) || isCloaked(h) ||
+          (GetWindowLongPtrW(h, GWL_EXSTYLE) & WS_EX_TRANSPARENT))
+        continue;
+      DWORD pid = 0;
+      GetWindowThreadProcessId(h, &pid);
+      if (pid != ownPid && coversMonitor(h, FULLSCREEN_TOLERANCE)) return STATE_FULLSCREEN;
+      break;
+    }
+  }
+
   // 2. A foreign window above us in z-order covering most of the capsule.
   if (visibleArea > 0) {
     for (HWND h = GetWindow(own, GW_HWNDPREV); h != nullptr; h = GetWindow(h, GW_HWNDPREV)) {
@@ -217,61 +214,130 @@ napi_value Probe(napi_env env, napi_callback_info info) {
   return makeInt(env, probeWindow(own, rx, ry, rw, rh));
 }
 
-// setPressing(hwndBuffer, pressing): remember where the current press began.
-napi_value SetPressing(napi_env env, napi_callback_info info) {
-  size_t argc = 2;
-  napi_value args[2];
-  if (napi_get_cb_info(env, info, &argc, args, nullptr, nullptr) != napi_ok || argc < 2) {
-    return makeBool(env, false);
+HWND watched = nullptr;
+HWINEVENTHOOK hooks[4] = {};
+UINT visibilityMessage = 0;
+UINT moveMessage = 0;
+UINT endedMessage = 0;
+double grabX = 0;
+double grabY = 0;
+HWND moving = nullptr;
+
+void stopWatching(void*) {
+  watched = nullptr;
+  for (auto& hook : hooks) {
+    if (hook) UnhookWinEvent(hook);
+    hook = nullptr;
   }
-  HWND hwnd = hwndFromValue(env, args[0]);
-  const bool pressing = getArgBool(env, args[1]);
-  if (pressing) {
-    POINT cursor = {0, 0};
-    if (GetCursorPos(&cursor) != FALSE) {
-      gPressHwnd = hwnd;
-      gPressPoint = cursor;
-      gPressActive = true;
-    }
-  } else {
-    gPressActive = false;
-    gPressHwnd = nullptr;
-  }
-  return makeBool(env, true);
 }
 
-// beginMove(hwndBuffer): hands the held mouse drag to the Windows move loop and
-// blocks until the user releases the button. The press point sampled by
-// setPressing() is passed as the starting cursor point so the grabbed spot
-// stays under the cursor instead of jumping by the drag threshold.
-//
-// `WM_SYSCOMMAND` with `SC_MOVE` (plus the 0x0002 caption flag, as title bars
-// do it) is used rather than `WM_NCLBUTTONDOWN`/`HTCAPTION`: Chromium's window
-// procedure consumes the latter without entering the modal move loop, while
-// SC_MOVE is handled by DefWindowProc and starts the native loop reliably.
-napi_value BeginMove(napi_env env, napi_callback_info info) {
+void CALLBACK visibilityChanged(HWINEVENTHOOK, DWORD event, HWND hwnd, LONG object, LONG child,
+                                DWORD, DWORD) {
+  if (!watched || !hwnd || hwnd == watched) return;
+  if (event >= EVENT_OBJECT_CREATE) {
+    if (object != OBJID_WINDOW || child != CHILDID_SELF || GetAncestor(hwnd, GA_ROOT) != hwnd)
+      return;
+    if (event == EVENT_OBJECT_LOCATIONCHANGE && hwnd != GetForegroundWindow() &&
+        MonitorFromWindow(hwnd, MONITOR_DEFAULTTONULL) !=
+            MonitorFromWindow(watched, MONITOR_DEFAULTTONEAREST))
+      return;
+  }
+  PostMessageW(watched, visibilityMessage, 0, 0);
+}
+
+napi_value Watch(napi_env env, napi_callback_info info) {
   size_t argc = 1;
   napi_value args[1];
-  if (napi_get_cb_info(env, info, &argc, args, nullptr, nullptr) != napi_ok || argc < 1) {
-    return makeBool(env, false);
-  }
+  stopWatching(nullptr);
+  if (napi_get_cb_info(env, info, &argc, args, nullptr, nullptr) != napi_ok || !argc)
+    return makeInt(env, 0);
   HWND hwnd = hwndFromValue(env, args[0]);
-  if (hwnd == nullptr || !IsWindow(hwnd)) return makeBool(env, false);
-
-  POINT point = {0, 0};
-  if (gPressActive && gPressHwnd == hwnd) {
-    point = gPressPoint;
-  } else if (GetCursorPos(&point) == FALSE) {
-    return makeBool(env, false);
+  if (!hwnd || !IsWindow(hwnd)) return makeInt(env, 0);
+  if (!visibilityMessage) visibilityMessage = RegisterWindowMessageW(L"PassKeeper.Mini.Visibility");
+  if (!visibilityMessage) return makeInt(env, 0);
+  watched = hwnd;
+  auto subscribe = [](DWORD first, DWORD last) {
+    return SetWinEventHook(first, last, nullptr, visibilityChanged, 0, 0,
+                           WINEVENT_OUTOFCONTEXT | WINEVENT_SKIPOWNPROCESS);
+  };
+  hooks[0] = SetWinEventHook(EVENT_SYSTEM_FOREGROUND, EVENT_SYSTEM_FOREGROUND, nullptr,
+                             visibilityChanged, 0, 0, WINEVENT_OUTOFCONTEXT);
+  hooks[1] = subscribe(EVENT_SYSTEM_MINIMIZESTART, EVENT_SYSTEM_MINIMIZEEND);
+  hooks[2] = subscribe(EVENT_OBJECT_LOCATIONCHANGE, EVENT_OBJECT_LOCATIONCHANGE);
+  hooks[3] = subscribe(EVENT_OBJECT_SHOW, EVENT_OBJECT_HIDE);
+  for (auto hook : hooks) {
+    if (!hook) {
+      stopWatching(nullptr);
+      return makeInt(env, 0);
+    }
   }
+  return makeInt(env, visibilityMessage);
+}
 
-  gPressActive = false;
-  gPressHwnd = nullptr;
+void alignToCursor(RECT& bounds, POINT cursor) {
+  const LONG width = bounds.right - bounds.left;
+  const LONG height = bounds.bottom - bounds.top;
+  bounds.left = cursor.x - std::lround(width * grabX);
+  bounds.top = cursor.y - std::lround(height * grabY);
+  bounds.right = bounds.left + width;
+  bounds.bottom = bounds.top + height;
+}
 
-  ReleaseCapture();
-  SendMessageW(hwnd, WM_SYSCOMMAND, SC_MOVE | 0x0002,
-               MAKELPARAM(point.x & 0xFFFF, point.y & 0xFFFF));
-  return makeBool(env, true);
+LRESULT CALLBACK moveProc(HWND hwnd, UINT message, WPARAM wParam, LPARAM lParam, UINT_PTR id,
+                          DWORD_PTR) {
+  if (message == moveMessage && moving == hwnd) {
+    POINT cursor;
+    if (IsWindowVisible(hwnd) && (GetAsyncKeyState(VK_LBUTTON) & 0x8000) && GetCursorPos(&cursor)) {
+      RECT bounds;
+      if (GetWindowRect(hwnd, &bounds)) {
+        alignToCursor(bounds, cursor);
+        SetWindowPos(hwnd, nullptr, bounds.left, bounds.top, 0, 0,
+                     SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE);
+      }
+      ReleaseCapture();
+      SendMessageW(hwnd, WM_SYSCOMMAND, SC_MOVE | 0x0002, MAKELPARAM(cursor.x, cursor.y));
+    }
+    RemoveWindowSubclass(hwnd, moveProc, id);
+    moving = nullptr;
+    PostMessageW(hwnd, endedMessage, 0, 0);
+    return 0;
+  }
+  if (message == WM_MOVING && lParam) {
+    POINT cursor;
+    RECT* bounds = reinterpret_cast<RECT*>(lParam);
+    if (GetCursorPos(&cursor)) {
+      alignToCursor(*bounds, cursor);
+      return TRUE;
+    }
+  }
+  if (message == WM_NCDESTROY) {
+    RemoveWindowSubclass(hwnd, moveProc, id);
+    moving = nullptr;
+  }
+  return DefSubclassProc(hwnd, message, wParam, lParam);
+}
+
+napi_value BeginMove(napi_env env, napi_callback_info info) {
+  size_t argc = 3;
+  napi_value args[3];
+  if (moving || napi_get_cb_info(env, info, &argc, args, nullptr, nullptr) != napi_ok || argc < 3)
+    return makeInt(env, 0);
+  HWND hwnd = hwndFromValue(env, args[0]);
+  if (!hwnd || GetWindowThreadProcessId(hwnd, nullptr) != GetCurrentThreadId())
+    return makeInt(env, 0);
+  if (!moveMessage) moveMessage = RegisterWindowMessageW(L"PassKeeper.Mini.Move");
+  if (!endedMessage) endedMessage = RegisterWindowMessageW(L"PassKeeper.Mini.End");
+  if (!moveMessage || !endedMessage || !SetWindowSubclass(hwnd, moveProc, 1, 0))
+    return makeInt(env, 0);
+  grabX = clampRatio(getArgDouble(env, args[1], 0.5));
+  grabY = clampRatio(getArgDouble(env, args[2], 0.5));
+  moving = hwnd;
+  if (!PostMessageW(hwnd, moveMessage, 0, 0)) {
+    RemoveWindowSubclass(hwnd, moveProc, 1);
+    moving = nullptr;
+    return makeInt(env, 0);
+  }
+  return makeInt(env, endedMessage);
 }
 
 // focusWindow(hwndBuffer): brings a popup window to the foreground even while
@@ -316,16 +382,17 @@ napi_value FocusWindow(napi_env env, napi_callback_info info) {
 }  // namespace
 
 NAPI_MODULE_INIT() {
+  napi_add_env_cleanup_hook(env, stopWatching, nullptr);
   napi_value probe = nullptr;
-  napi_value setPressing = nullptr;
+  napi_value watch = nullptr;
   napi_value beginMove = nullptr;
   napi_value focusWindow = nullptr;
   napi_create_function(env, "probe", NAPI_AUTO_LENGTH, Probe, nullptr, &probe);
-  napi_create_function(env, "setPressing", NAPI_AUTO_LENGTH, SetPressing, nullptr, &setPressing);
+  napi_create_function(env, "watch", NAPI_AUTO_LENGTH, Watch, nullptr, &watch);
   napi_create_function(env, "beginMove", NAPI_AUTO_LENGTH, BeginMove, nullptr, &beginMove);
   napi_create_function(env, "focusWindow", NAPI_AUTO_LENGTH, FocusWindow, nullptr, &focusWindow);
   napi_set_named_property(env, exports, "probe", probe);
-  napi_set_named_property(env, exports, "setPressing", setPressing);
+  napi_set_named_property(env, exports, "watch", watch);
   napi_set_named_property(env, exports, "beginMove", beginMove);
   napi_set_named_property(env, exports, "focusWindow", focusWindow);
   return exports;

@@ -8,7 +8,7 @@
         [
           "OS=='win'",
           {
-            "libraries": ["-luser32.lib", "-ldwmapi.lib"]
+            "libraries": ["-luser32.lib", "-ldwmapi.lib", "-lcomctl32.lib"]
           }
         ]
       ]
