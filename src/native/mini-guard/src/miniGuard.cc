@@ -97,17 +97,11 @@ LONG rectArea(const RECT& rect) {
   return width * height;
 }
 
-bool coversMonitor(HWND hwnd, LONG tolerance) {
+bool coversMonitor(HWND hwnd, const RECT& screen, LONG tolerance) {
   if (IsZoomed(hwnd) && (GetWindowLongPtrW(hwnd, GWL_STYLE) & WS_CAPTION) == WS_CAPTION)
     return false;
   RECT window = {0, 0, 0, 0};
   if (!getVisibleBounds(hwnd, window)) return false;
-  HMONITOR monitor = MonitorFromWindow(hwnd, MONITOR_DEFAULTTONEAREST);
-  if (monitor == nullptr) return false;
-  MONITORINFO info;
-  info.cbSize = sizeof(info);
-  if (!GetMonitorInfoW(monitor, &info)) return false;
-  const RECT& screen = info.rcMonitor;
   return window.left <= screen.left + tolerance && window.top <= screen.top + tolerance &&
          window.right >= screen.right - tolerance && window.bottom >= screen.bottom - tolerance;
 }
@@ -140,31 +134,23 @@ int probeWindow(HWND own, double xRatio, double yRatio, double widthRatio, doubl
   }
   const LONG visibleArea = rectArea(visible);
 
-  // 1. Another application running fullscreen in the foreground, but only
-  //    when that fullscreen window shares screen space with the widget's
-  //    capsule. A fullscreen app on another monitor must not hide the widget;
-  //    only fullscreen content on the widget's own screen should (video
-  //    playback, games, presentations...). Matching rects instead of monitor
-  //    handles also covers windows that span several monitors.
+  POINT center = {self.left + (self.right - self.left) / 2,
+                  self.top + (self.bottom - self.top) / 2};
+  HMONITOR monitor = MonitorFromPoint(center, MONITOR_DEFAULTTONEAREST);
+  MONITORINFO info = {};
+  info.cbSize = sizeof(info);
+  if (!GetMonitorInfoW(monitor, &info)) return STATE_NONE;
+
   HWND foreground = GetForegroundWindow();
   if (foreground != nullptr && foreground != own && IsWindowVisible(foreground) &&
       !isShellWindow(foreground) && !isCloaked(foreground)) {
     DWORD foregroundPid = 0;
     GetWindowThreadProcessId(foreground, &foregroundPid);
-    if (foregroundPid != ownPid && coversMonitor(foreground, FULLSCREEN_TOLERANCE)) {
-      RECT fullscreen = {0, 0, 0, 0};
-      RECT overlap = {0, 0, 0, 0};
-      if (getVisibleBounds(foreground, fullscreen) &&
-          IntersectRect(&overlap, &fullscreen, &visible)) {
-        return STATE_FULLSCREEN;
-      }
-    }
+    if (foregroundPid != ownPid && coversMonitor(foreground, info.rcMonitor, FULLSCREEN_TOLERANCE))
+      return STATE_FULLSCREEN;
   }
 
-  POINT center = {visible.left + (visible.right - visible.left) / 2,
-                  visible.top + (visible.bottom - visible.top) / 2};
-  if (foreground && MonitorFromWindow(foreground, MONITOR_DEFAULTTONEAREST) !=
-                        MonitorFromPoint(center, MONITOR_DEFAULTTONEAREST)) {
+  if (foreground && MonitorFromWindow(foreground, MONITOR_DEFAULTTONEAREST) != monitor) {
     for (HWND h = GetTopWindow(nullptr); h; h = GetWindow(h, GW_HWNDNEXT)) {
       if (h == own || !IsWindowVisible(h) || IsIconic(h)) continue;
       RECT frame;
@@ -174,7 +160,8 @@ int probeWindow(HWND own, double xRatio, double yRatio, double widthRatio, doubl
         continue;
       DWORD pid = 0;
       GetWindowThreadProcessId(h, &pid);
-      if (pid != ownPid && coversMonitor(h, FULLSCREEN_TOLERANCE)) return STATE_FULLSCREEN;
+      if (pid != ownPid && coversMonitor(h, info.rcMonitor, FULLSCREEN_TOLERANCE))
+        return STATE_FULLSCREEN;
       break;
     }
   }
@@ -191,6 +178,9 @@ int probeWindow(HWND own, double xRatio, double yRatio, double widthRatio, doubl
       if (!getVisibleBounds(h, other)) continue;
       RECT overlap = {0, 0, 0, 0};
       if (!IntersectRect(&overlap, &other, &visible)) continue;
+      if (MonitorFromWindow(h, MONITOR_DEFAULTTONEAREST) != monitor &&
+          !coversMonitor(h, info.rcMonitor, FULLSCREEN_TOLERANCE))
+        continue;
       const LONG coveredArea = rectArea(overlap);
       if (coveredArea * 100 >= visibleArea * COVER_PERCENT) return STATE_COVERED;
     }

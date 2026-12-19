@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState, type ChangeEvent, type FormEvent } from 'react'
 import { Dialog } from 'radix-ui'
-import { Eye, EyeOff, ImagePlus, X } from 'lucide-react'
+import { Eye, EyeOff, ImagePlus, LockKeyhole, NotepadText, UserRound, X } from 'lucide-react'
 import {
   isValidIconDataUrl,
   type VaultItemFull,
@@ -148,17 +148,10 @@ export function AddDialog({ open, initial, onOpenChange, onSave }: AddDialogProp
                   {icon ? (
                     <img src={icon} alt="" draggable={false} />
                   ) : (
-                    <ImagePlus size={19} strokeWidth={1.7} />
+                    <ImagePlus size={23} strokeWidth={1.7} />
                   )}
                 </button>
-                <div className="pk-form-icon-meta">
-                  <span className="pk-form-icon-label">图标（可选）</span>
-                  {icon ? (
-                    <button type="button" className="pk-link-btn" onClick={() => setIcon(null)}>
-                      移除图标
-                    </button>
-                  ) : null}
-                </div>
+
                 <input
                   key={fileInputKey}
                   id={`pk-icon-input-${fileInputKey}`}
@@ -169,59 +162,53 @@ export function AddDialog({ open, initial, onOpenChange, onSave }: AddDialogProp
                   tabIndex={-1}
                   aria-hidden="true"
                 />
+                <div className="pk-field">
+                  <label htmlFor="pk-add-title">名称</label>
+                  <input
+                    id="pk-add-title"
+                    ref={titleRef}
+                    className="pk-input"
+                    value={title}
+                    onChange={(event) => setTitle(event.target.value)}
+                    autoComplete="off"
+                    spellCheck={false}
+                    autoFocus
+                    maxLength={120}
+                    required
+                    aria-invalid={titleMissing}
+                    aria-describedby={titleMissing ? 'pk-add-title-error' : undefined}
+                  />
+                  {titleMissing && (
+                    <p id="pk-add-title-error" className="pk-form-error" role="alert">
+                      请输入名称
+                    </p>
+                  )}
+                </div>
               </div>
-
-              <div className="pk-field">
-                <label htmlFor="pk-add-title">名称</label>
-                <input
-                  id="pk-add-title"
-                  ref={titleRef}
-                  className="pk-input"
-                  value={title}
-                  onChange={(event) => setTitle(event.target.value)}
-                  autoComplete="off"
-                  spellCheck={false}
-                  autoFocus
-                  maxLength={120}
-                  required
-                  aria-invalid={titleMissing}
-                  aria-describedby={titleMissing ? 'pk-add-title-error' : undefined}
-                />
-                {titleMissing && (
-                  <p id="pk-add-title-error" className="pk-form-error" role="alert">
-                    请输入名称
-                  </p>
-                )}
-              </div>
-
-              <div className="pk-field">
-                <label htmlFor="pk-add-username">账号</label>
-                <input
-                  id="pk-add-username"
-                  ref={usernameRef}
-                  className="pk-input"
-                  value={username}
-                  onChange={(event) => setUsername(event.target.value)}
-                  autoComplete="off"
-                  spellCheck={false}
-                  maxLength={200}
-                  required
-                  aria-invalid={usernameMissing}
-                  aria-describedby={usernameMissing ? 'pk-add-username-error' : undefined}
-                />
-                {usernameMissing && (
-                  <p id="pk-add-username-error" className="pk-form-error" role="alert">
-                    请输入账号
-                  </p>
-                )}
-              </div>
-
-              <div className="pk-field">
-                <label htmlFor="pk-add-password">密码（可选）</label>
-                <div className="pk-password-wrap">
+              <div className="pk-input pk-credentials">
+                <div className="pk-entry-row">
+                  <UserRound size={18} strokeWidth={1.7} aria-hidden="true" />
+                  <input
+                    id="pk-add-username"
+                    ref={usernameRef}
+                    aria-label="账号"
+                    placeholder="账号"
+                    value={username}
+                    onChange={(event) => setUsername(event.target.value)}
+                    autoComplete="off"
+                    spellCheck={false}
+                    maxLength={200}
+                    required
+                    aria-invalid={usernameMissing}
+                    aria-describedby={usernameMissing ? 'pk-add-username-error' : undefined}
+                  />
+                </div>
+                <div className="pk-entry-row">
+                  <LockKeyhole size={18} strokeWidth={1.7} aria-hidden="true" />
                   <input
                     id="pk-add-password"
-                    className="pk-input pk-input-password"
+                    aria-label="密码（可选）"
+                    placeholder="密码（可选）"
                     type={showPassword ? 'text' : 'password'}
                     value={password}
                     onChange={(event) => setPassword(event.target.value)}
@@ -245,16 +232,23 @@ export function AddDialog({ open, initial, onOpenChange, onSave }: AddDialogProp
                 </div>
               </div>
 
-              <div className="pk-field">
-                <label htmlFor="pk-add-notes">备注</label>
+              {usernameMissing && (
+                <p id="pk-add-username-error" className="pk-form-error" role="alert">
+                  请输入账号
+                </p>
+              )}
+              <div className="pk-entry-notes">
+                <NotepadText size={18} strokeWidth={1.7} aria-hidden="true" />
                 <textarea
                   id="pk-add-notes"
+                  aria-label="备注"
+                  placeholder="备注"
                   className="pk-input pk-textarea"
                   value={notes}
                   onChange={(event) => setNotes(event.target.value)}
                   spellCheck={false}
                   maxLength={2000}
-                  rows={2}
+                  rows={4}
                 />
               </div>
 

@@ -7,6 +7,7 @@ import { VaultService } from './vault/vaultService'
 import { WindowManager } from './windows/windowManager'
 import { MiniWindowManager } from './windows/miniWindow'
 import { registerIpcHandlers } from './ipcHandlers'
+import { isBackgroundLaunch, migrateAutoStart } from './autoStart'
 import { resolveDataDir } from './vault/dataLocation'
 import { configureOfflineSession, installWebContentsGuards } from './offlineSession'
 
@@ -67,6 +68,11 @@ let mini: MiniWindowManager | null = null
 app.whenReady().then(async () => {
   if (process.platform === 'win32') {
     app.setAppUserModelId(resolveAppUserModelId())
+    try {
+      migrateAutoStart()
+    } catch {
+      console.warn('无法更新开机自启项')
+    }
   }
   Menu.setApplicationMenu(null)
   installWebContentsGuards()
@@ -81,7 +87,7 @@ app.whenReady().then(async () => {
   })
   mini = new MiniWindowManager(windows)
   registerIpcHandlers(vaultService, windows, mini, { anchorDir })
-  windows.createWindow()
+  windows.createWindow({ startHidden: isBackgroundLaunch() })
 
   app.on('activate', () => {
     if (!windows.hasWindow()) windows.createWindow()

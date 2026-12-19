@@ -68,12 +68,12 @@ export class WindowManager {
   private closePromptPending = false
   private quitting = false
 
-  createWindow(): void {
+  createWindow({ startHidden = false } = {}): void {
     // The tray icon is present for the whole app lifetime, not only after the
     // main window has been hidden to the tray.
     this.ensureTray()
     if (this.window && !this.window.isDestroyed()) {
-      this.show()
+      if (!startHidden) this.show()
       return
     }
 
@@ -108,9 +108,11 @@ export class WindowManager {
     })
     this.window = win
 
-    win.on('ready-to-show', () => {
-      if (!win.isDestroyed()) win.show()
-    })
+    if (!startHidden) {
+      win.once('ready-to-show', () => {
+        if (!win.isDestroyed()) win.show()
+      })
+    }
 
     win.on('close', (event) => {
       if (this.quitting) return
