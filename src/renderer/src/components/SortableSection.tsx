@@ -21,6 +21,14 @@ import { SORT_TRANSITION } from '../lib/drag'
 import { SortablePassword } from './SortableItem'
 import { PasswordCardView, PasswordRowView, StaticDragHandle } from './ItemViews'
 
+export function useSortSensors(distance = 5) {
+  return useSensors(
+    useSensor(PointerSensor, {
+      activationConstraint: { distance }
+    }),
+    useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates })
+  )
+}
 interface SortableSectionProps {
   items: PasswordItem[]
   view: ViewMode
@@ -50,11 +58,7 @@ export function SortableSection({
 }: SortableSectionProps) {
   const [active, setActive] = useState<{ id: string; width: number } | null>(null)
 
-  const sensors = useSensors(
-    useSensor(PointerSensor, { activationConstraint: { distance: 5 } }),
-    useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates })
-  )
-
+  const sensors = useSortSensors()
   const activeItem = active ? (items.find((item) => item.id === active.id) ?? null) : null
 
   const handleDragStart = (event: DragStartEvent) => {

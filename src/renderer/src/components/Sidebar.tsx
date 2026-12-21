@@ -3,10 +3,9 @@ import { BrandMark } from './BrandMark'
 
 interface SidebarProps {
   theme: 'light' | 'dark'
-  activeView: 'vault' | 'settings'
-  onNavigate: (view: 'vault' | 'settings') => void
+  activeView: 'vault' | 'settings' | 'cards'
+  onNavigate: (view: 'vault' | 'settings' | 'cards') => void
   onToggleTheme: () => void
-  onPlanned: (message: string) => void
 }
 
 function KeyMark({ size = 22 }: { size?: number }) {
@@ -29,7 +28,7 @@ function KeyMark({ size = 22 }: { size?: number }) {
   )
 }
 
-export function Sidebar({ theme, activeView, onNavigate, onToggleTheme, onPlanned }: SidebarProps) {
+export function Sidebar({ theme, activeView, onNavigate, onToggleTheme }: SidebarProps) {
   const isDark = theme === 'dark'
   return (
     <aside className="pk-sidebar" aria-label="主导航">
@@ -42,7 +41,7 @@ export function Sidebar({ theme, activeView, onNavigate, onToggleTheme, onPlanne
       <nav className="pk-nav" aria-label="功能">
         <button
           type="button"
-          className={`pk-nav-btn ${activeView === 'vault' ? 'is-active' : ''}`}
+          className="pk-nav-btn"
           aria-label="密码"
           aria-current={activeView === 'vault' ? 'page' : undefined}
           onClick={() => onNavigate('vault')}
@@ -51,9 +50,10 @@ export function Sidebar({ theme, activeView, onNavigate, onToggleTheme, onPlanne
         </button>
         <button
           type="button"
-          className="pk-nav-btn"
-          aria-label="卡片（尚未完成）"
-          onClick={() => onPlanned('卡片功能尚未完成')}
+          className="pk-nav-btn pk-nav-cards"
+          aria-label="卡片"
+          aria-current={activeView === 'cards' ? 'page' : undefined}
+          onClick={() => onNavigate('cards')}
         >
           <CreditCard size={20} strokeWidth={1.75} />
         </button>
@@ -97,7 +97,7 @@ export function Sidebar({ theme, activeView, onNavigate, onToggleTheme, onPlanne
         </button>
         <button
           type="button"
-          className={`pk-nav-btn ${activeView === 'settings' ? 'is-active' : ''}`}
+          className="pk-nav-btn"
           aria-label="设置"
           aria-current={activeView === 'settings' ? 'page' : undefined}
           onClick={() => onNavigate('settings')}

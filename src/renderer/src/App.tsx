@@ -15,6 +15,7 @@ import type {
 } from '../../shared/contracts'
 import { makeSymbol, makeTone } from './lib/item'
 import type { PasswordItem, ViewMode } from './types'
+import { CardsPage } from './components/CardsPage'
 import { AddDialog } from './components/AddDialog'
 import { ClosePromptDialog } from './components/ClosePromptDialog'
 import { ConfirmDialog } from './components/ConfirmDialog'
@@ -27,7 +28,7 @@ import { TooltipPrimitive } from './components/Tooltip'
 import { TopBar } from './components/TopBar'
 
 type Phase = 'loading' | 'error' | 'locked' | 'ready'
-type ActiveView = 'vault' | 'settings'
+type ActiveView = 'cards' | 'vault' | 'settings'
 
 interface BootErrorState {
   error: string
@@ -56,6 +57,7 @@ export default function App() {
   const [deleting, setDeleting] = useState<PasswordItem | null>(null)
   const [deleteBusy, setDeleteBusy] = useState(false)
   const [closePromptOpen, setClosePromptOpen] = useState(false)
+  const [cardModalOpen, setCardModalOpen] = useState(false)
   const [settingsModalOpen, setSettingsModalOpen] = useState(false)
   const [toast, setToast] = useState<{ id: number; text: string } | null>(null)
 
@@ -92,6 +94,18 @@ export default function App() {
     }
   }, [])
 
+  useEffect(() => {
+    const onVisibility = () => {
+      document.documentElement.classList.toggle('pk-hidden', document.hidden)
+      if (!document.hidden) return
+      hideRevealed()
+      if (toastTimer.current !== null) window.clearTimeout(toastTimer.current)
+      setToast(null)
+    }
+    document.addEventListener('visibilitychange', onVisibility)
+    return () => document.removeEventListener('visibilitychange', onVisibility)
+  }, [hideRevealed])
+
   const applyBootstrap = useCallback((bootstrap: BootstrapResult) => {
     setSettings(bootstrap.settings)
     setVaultPath(bootstrap.vaultPath)
@@ -127,7 +141,6 @@ export default function App() {
     void runBootstrap()
   }, [runBootstrap])
 
-  // System / manual theme resolution
   const [systemDark, setSystemDark] = useState(() => {
     try {
       return window.matchMedia('(prefers-color-scheme: dark)').matches
@@ -155,7 +168,6 @@ export default function App() {
     const root = document.documentElement
     root.classList.add('pk-theme-switching')
     root.dataset.theme = effectiveTheme
-    void window.passkeeper?.setEffectiveTheme?.(effectiveTheme)
     window.requestAnimationFrame(() => {
       window.requestAnimationFrame(() => {
         root.classList.remove('pk-theme-switching')
@@ -173,9 +185,7 @@ export default function App() {
           setSettings(result.settings)
           return true
         }
-      } catch {
-        // fall through to rollback
-      }
+      } catch {}
       setSettings(previous)
       showToast('保存失败')
       return false
@@ -185,10 +195,10 @@ export default function App() {
 
   useEffect(
     () =>
-      window.passkeeper.onHideMiniRequested(() => {
-        void updateSettings({ miniWidget: false })
+      window.passkeeper.onMiniHidden(() => {
+        setSettings((current) => ({ ...current, miniWidget: false }))
       }),
-    [updateSettings]
+    []
   )
 
   const handleToggleTheme = useCallback(() => {
@@ -208,8 +218,6 @@ export default function App() {
     return window.passkeeper.onNavigate((target) => {
       hideRevealed()
       if (phase !== 'ready') {
-        // The window can be opened from the tray while locked/loading; apply
-        // the requested view as soon as the vault becomes ready.
         pendingNavigateRef.current = target
         return
       }
@@ -217,8 +225,7 @@ export default function App() {
         setActiveView('settings')
         return
       }
-      setActiveView('vault')
-      if (target === 'cards') showToast('卡片功能尚未完成')
+      setActiveView(target === 'cards' ? 'cards' : 'vault')
     })
   }, [phase, hideRevealed, showToast])
 
@@ -229,7 +236,7 @@ export default function App() {
     if (target === 'settings') {
       setActiveView('settings')
     } else if (target === 'cards') {
-      showToast('卡片功能尚未完成')
+      setActiveView('cards')
     }
   }, [phase, showToast])
 
@@ -288,14 +295,15 @@ export default function App() {
     [hideRevealed]
   )
 
-  // Items derived for display
   const displayItems = useMemo<PasswordItem[]>(
     () =>
-      items.map((item) => ({
-        ...item,
-        symbol: makeSymbol(item.title),
-        tone: makeTone(item.title)
-      })),
+      items
+        .filter((item) => !item.card)
+        .map((item) => ({
+          ...item,
+          symbol: makeSymbol(item.title),
+          tone: makeTone(item.title)
+        })),
     [items]
   )
 
@@ -350,7 +358,7 @@ export default function App() {
   )
 
   const handleCopy = useCallback(
-    (item: PasswordItem) => {
+    (item: Pick<VaultItemSummary, 'id'>) => {
       void (async () => {
         try {
           const result = await window.passkeeper.copyPassword(item.id)
@@ -489,9 +497,13 @@ export default function App() {
   )
 
   const modalOpen =
-    addOpen || editItem !== null || deleting !== null || closePromptOpen || settingsModalOpen
+    addOpen ||
+    editItem !== null ||
+    deleting !== null ||
+    closePromptOpen ||
+    settingsModalOpen ||
+    cardModalOpen
 
-  // Match the native title bar controls to the dimmed page while any modal is open.
   useEffect(() => {
     window.passkeeper.setOverlayDimmed(modalOpen)
   }, [modalOpen])
@@ -536,10 +548,19 @@ export default function App() {
           activeView={activeView}
           onNavigate={handleNavigate}
           onToggleTheme={handleToggleTheme}
-          onPlanned={showToast}
         />
 
-        {activeView === 'settings' ? (
+        {activeView === 'cards' ? (
+          <CardsPage
+            onFavorite={handleFavorite}
+            onReorder={handleReorder}
+            onModalChange={setCardModalOpen}
+            onCopy={handleCopy}
+            items={items.filter((item) => item.card)}
+            onItems={setItems}
+            toast={showToast}
+          />
+        ) : activeView === 'settings' ? (
           <SettingsPage
             settings={settings}
             mode={mode}

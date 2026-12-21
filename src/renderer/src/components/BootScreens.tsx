@@ -61,7 +61,7 @@ export function UnlockScreen({ onUnlock }: UnlockScreenProps) {
         <div className="pk-boot-mark">
           <BrandMark size={24} />
         </div>
-        <h1 className="pk-boot-title">密码存储器</h1>
+        <h1 className="pk-boot-title">PassKeeper</h1>
 
         <div className="pk-password-wrap pk-unlock-input">
           <input

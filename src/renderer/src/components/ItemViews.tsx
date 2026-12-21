@@ -25,7 +25,13 @@ export function StaticDragHandle() {
   )
 }
 
-function HeartButton({ item, onFavorite }: Pick<ItemViewProps, 'item' | 'onFavorite'>) {
+export function HeartButton({
+  item,
+  onFavorite
+}: {
+  item: Pick<PasswordItem, 'id' | 'favorite'>
+  onFavorite: (id: string) => void
+}) {
   const [pulse, setPulse] = useState(0)
 
   return (

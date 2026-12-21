@@ -3,8 +3,10 @@ import { LayoutGrid, Plus, Rows3, Search, X } from 'lucide-react'
 import type { ViewMode } from '../types'
 
 interface TopBarProps {
-  view: ViewMode
-  onViewChange: (view: ViewMode) => void
+  keepQuery?: boolean
+  title?: string
+  view?: ViewMode
+  onViewChange?: (view: ViewMode) => void
   query: string
   onQueryChange: (value: string) => void
   searchOpen: boolean
@@ -13,6 +15,8 @@ interface TopBarProps {
 }
 
 export function TopBar({
+  keepQuery = false,
+  title = '密码',
   view,
   onViewChange,
   query,
@@ -33,9 +37,8 @@ export function TopBar({
     onSearchOpenChange(false)
   }
 
-  // Clicking anywhere outside the expanded search collapses it and clears the query.
   useEffect(() => {
-    if (!searchOpen) return
+    if (!searchOpen || (keepQuery && query)) return
     const handleOutsideClick = (event: MouseEvent) => {
       if (searchRef.current?.contains(event.target as Node)) return
       onQueryChange('')
@@ -43,7 +46,7 @@ export function TopBar({
     }
     document.addEventListener('click', handleOutsideClick, true)
     return () => document.removeEventListener('click', handleOutsideClick, true)
-  }, [searchOpen, onQueryChange, onSearchOpenChange])
+  }, [searchOpen, keepQuery, query, onQueryChange, onSearchOpenChange])
 
   const handleSearchButton = () => {
     if (searchOpen) {
@@ -55,7 +58,7 @@ export function TopBar({
 
   return (
     <header className="pk-header">
-      <h1 className="pk-heading">密码</h1>
+      <h1 className="pk-heading">{title}</h1>
 
       <div className="pk-toolbar">
         <div ref={searchRef} className={`pk-search ${searchOpen ? 'is-open' : ''}`}>
@@ -82,7 +85,7 @@ export function TopBar({
                 }
               }}
               placeholder="搜索"
-              aria-label="搜索密码"
+              aria-label={'搜索' + title}
               autoComplete="off"
               spellCheck={false}
             />
@@ -102,32 +105,34 @@ export function TopBar({
           ) : null}
         </div>
 
-        <div className="pk-view-toggle" role="group" aria-label="展示方式">
-          <span
-            className={`pk-view-thumb ${view === 'cards' ? 'is-right' : ''}`}
-            aria-hidden="true"
-          />
-          <button
-            type="button"
-            className={view === 'rows' ? 'is-active' : ''}
-            aria-label="横条视图"
-            aria-pressed={view === 'rows'}
-            onClick={() => onViewChange('rows')}
-          >
-            <Rows3 size={17} strokeWidth={1.8} />
-          </button>
-          <button
-            type="button"
-            className={view === 'cards' ? 'is-active' : ''}
-            aria-label="卡片视图"
-            aria-pressed={view === 'cards'}
-            onClick={() => onViewChange('cards')}
-          >
-            <LayoutGrid size={16.5} strokeWidth={1.8} />
-          </button>
-        </div>
+        {view && onViewChange && (
+          <div className="pk-view-toggle" role="group" aria-label="展示方式">
+            <span
+              className={`pk-view-thumb ${view === 'cards' ? 'is-right' : ''}`}
+              aria-hidden="true"
+            />
+            <button
+              type="button"
+              className={view === 'rows' ? 'is-active' : ''}
+              aria-label="横条视图"
+              aria-pressed={view === 'rows'}
+              onClick={() => onViewChange('rows')}
+            >
+              <Rows3 size={17} strokeWidth={1.8} />
+            </button>
+            <button
+              type="button"
+              className={view === 'cards' ? 'is-active' : ''}
+              aria-label="卡片视图"
+              aria-pressed={view === 'cards'}
+              onClick={() => onViewChange('cards')}
+            >
+              <LayoutGrid size={16.5} strokeWidth={1.8} />
+            </button>
+          </div>
+        )}
 
-        <button type="button" className="pk-add-btn" aria-label="新增密码" onClick={onAdd}>
+        <button type="button" className="pk-add-btn" aria-label={'新增' + title} onClick={onAdd}>
           <Plus size={20} strokeWidth={2} />
         </button>
       </div>

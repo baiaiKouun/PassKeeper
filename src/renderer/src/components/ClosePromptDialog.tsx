@@ -32,7 +32,7 @@ export function ClosePromptDialog({
         <Dialog.Overlay className="pk-dialog-overlay" />
         <Dialog.Content className="pk-dialog pk-confirm-dialog" aria-describedby={undefined}>
           <div className="pk-dialog-head">
-            <Dialog.Title className="pk-dialog-title">关闭密码存储器？</Dialog.Title>
+            <Dialog.Title className="pk-dialog-title">关闭PassKeeper？</Dialog.Title>
           </div>
           <Dialog.Description className="pk-confirm-text">
             隐藏到托盘后应用会在后台继续运行；直接关闭将退出程序

@@ -6,6 +6,28 @@ import type { PasswordItem, ViewMode } from '../types'
 import { SORT_TRANSITION } from '../lib/drag'
 import { PasswordCardView, PasswordRowView } from './ItemViews'
 
+export function useSortableItem(id: string, dragDisabled: boolean) {
+  const {
+    attributes,
+    listeners,
+    setNodeRef,
+    setActivatorNodeRef,
+    transform,
+    transition,
+    isDragging
+  } = useSortable({
+    id,
+    disabled: dragDisabled,
+    transition: SORT_TRANSITION
+  })
+
+  const style: CSSProperties = {
+    transform: CSS.Transform.toString(transform),
+    transition: transition ?? undefined
+  }
+
+  return { setNodeRef, style, isDragging, attributes, listeners, setActivatorNodeRef }
+}
 interface SortablePasswordProps {
   item: PasswordItem
   view: ViewMode
@@ -31,25 +53,8 @@ export function SortablePassword({
   onEdit,
   onDelete
 }: SortablePasswordProps) {
-  const {
-    attributes,
-    listeners,
-    setNodeRef,
-    setActivatorNodeRef,
-    transform,
-    transition,
-    isDragging
-  } = useSortable({
-    id: item.id,
-    disabled: dragDisabled,
-    transition: SORT_TRANSITION
-  })
-
-  const style: CSSProperties = {
-    transform: CSS.Transform.toString(transform),
-    transition: transition ?? undefined
-  }
-
+  const { setNodeRef, style, isDragging, attributes, listeners, setActivatorNodeRef } =
+    useSortableItem(item.id, dragDisabled)
   const dragHandle = (
     <button
       ref={setActivatorNodeRef}

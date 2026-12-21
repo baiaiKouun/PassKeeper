@@ -1,0 +1,28 @@
+.caption {
+  position: fixed;
+  inset: 0 0 auto 0;
+  height: 40px;
+  display: flex;
+  justify-content: flex-end;
+  z-index: 4;
+  user-select: none;
+  color: var(--muted);
+}
+.caption button {
+  display: grid;
+  place-items: center;
+  width: 46px;
+  background: transparent;
+  color: inherit;
+  border: 0;
+}
+.caption button:hover {
+  background: color-mix(in srgb, currentColor 10%, transparent);
+}
+.caption button:last-child:hover {
+  background: #c42b1c;
+  color: white;
+}
+.modal .caption {
+  pointer-events: none;
+}

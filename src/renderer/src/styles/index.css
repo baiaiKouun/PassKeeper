@@ -93,10 +93,6 @@ input:focus-visible {
   outline: none;
 }
 
-/* ------------------------------------------------------------------ */
-/* Shell                                                               */
-/* ------------------------------------------------------------------ */
-
 .pk-app {
   display: flex;
   width: 100vw;
@@ -192,18 +188,19 @@ input:focus-visible {
   transform: scale(0.95);
 }
 
-.pk-nav-btn.is-active {
-  color: #fbf8f1;
-  background: #3f6b55;
-  box-shadow:
-    0 0 0 3px rgba(63, 107, 85, 0.09),
-    0 4px 9px rgba(49, 87, 68, 0.22),
-    inset 0 1px 0 rgba(255, 255, 255, 0.16);
+.pk-nav-cards {
+  --nav-color: #42677f;
+  --nav-ring: rgb(66 103 127 / 9%);
+  --nav-shadow: rgb(35 73 99 / 22%);
 }
 
-.pk-nav-btn.is-active:hover {
+.pk-nav-btn[aria-current='page'] {
   color: #fbf8f1;
-  background: #3f6b55;
+  background: var(--nav-color, #3f6b55);
+  box-shadow:
+    0 0 0 3px var(--nav-ring, rgba(63, 107, 85, 0.09)),
+    0 4px 9px var(--nav-shadow, rgba(49, 87, 68, 0.22)),
+    inset 0 1px 0 rgba(255, 255, 255, 0.16);
 }
 
 .pk-sidebar-bottom {
@@ -291,8 +288,6 @@ input:focus-visible {
 .pk-titlebar {
   flex: 0 0 40px;
   height: 40px;
-  -webkit-app-region: drag;
-  app-region: drag;
 }
 
 .pk-main-inner {
@@ -328,8 +323,6 @@ input:focus-visible {
   align-items: center;
   gap: 10px;
 }
-
-/* Search ------------------------------------------------------------ */
 
 .pk-search {
   display: flex;
@@ -410,8 +403,6 @@ input:focus-visible {
   background: #efe9de;
 }
 
-/* View toggle -------------------------------------------------------- */
-
 .pk-view-toggle {
   position: relative;
   display: flex;
@@ -463,8 +454,6 @@ input:focus-visible {
   color: #355b49;
 }
 
-/* Add button --------------------------------------------------------- */
-
 .pk-add-btn {
   display: grid;
   flex: 0 0 auto;
@@ -494,8 +483,6 @@ input:focus-visible {
 .pk-add-btn:active {
   transform: translateY(0) scale(0.96);
 }
-
-/* Scroll area -------------------------------------------------------- */
 
 .pk-scroll {
   flex: 1;
@@ -543,10 +530,6 @@ input:focus-visible {
   gap: 14px;
   align-items: stretch;
 }
-
-/* ------------------------------------------------------------------ */
-/* Items                                                               */
-/* ------------------------------------------------------------------ */
 
 .pk-sortable {
   position: relative;
@@ -827,8 +810,6 @@ input:focus-visible {
   }
 }
 
-/* Icon tiles --------------------------------------------------------- */
-
 .pk-tile {
   display: inline-flex;
   flex: 0 0 auto;
@@ -886,8 +867,6 @@ input:focus-visible {
   background: #9b84a0;
 }
 
-/* Drag overlay ------------------------------------------------------- */
-
 .pk-drag-overlay {
   pointer-events: none;
   will-change: transform;
@@ -901,8 +880,6 @@ input:focus-visible {
     0 22px 44px rgba(62, 51, 34, 0.17),
     0 3px 8px rgba(62, 51, 34, 0.07);
 }
-
-/* Empty state -------------------------------------------------------- */
 
 .pk-empty {
   display: flex;
@@ -931,8 +908,6 @@ input:focus-visible {
   font-size: 13px;
   color: #7f8176;
 }
-
-/* Buttons ------------------------------------------------------------ */
 
 .pk-btn {
   display: inline-flex;
@@ -992,10 +967,6 @@ input:focus-visible {
   background: var(--accent-strong);
   box-shadow: 0 8px 18px rgba(47, 84, 66, 0.24);
 }
-
-/* ------------------------------------------------------------------ */
-/* Dialog                                                              */
-/* ------------------------------------------------------------------ */
 
 .pk-dialog-overlay {
   position: fixed;
@@ -1163,10 +1134,6 @@ input:focus-visible {
   margin-top: 20px;
 }
 
-/* ------------------------------------------------------------------ */
-/* Overlays                                                            */
-/* ------------------------------------------------------------------ */
-
 .pk-tooltip {
   z-index: 120;
   max-width: 220px;
@@ -1224,17 +1191,11 @@ input:focus-visible {
   }
 }
 
-/* Theme swap: suppress colour/background transitions so every surface and
-   icon switches in the same frame; only the capsule itself stays animated. */
 :root.pk-theme-switching *:not(.pk-theme-track):not(.pk-theme-knob),
 :root.pk-theme-switching *:not(.pk-theme-track):not(.pk-theme-knob)::before,
 :root.pk-theme-switching *:not(.pk-theme-track):not(.pk-theme-knob)::after {
   transition: none !important;
 }
-
-/* ------------------------------------------------------------------ */
-/* Full-vault additions                                                */
-/* ------------------------------------------------------------------ */
 
 .pk-sr-only {
   position: absolute;
@@ -1482,8 +1443,6 @@ input:focus-visible {
   margin: 0;
 }
 
-/* Context menu ------------------------------------------------------- */
-
 .pk-menu {
   z-index: 110;
   min-width: 128px;
@@ -1542,8 +1501,6 @@ input:focus-visible {
   }
 }
 
-/* Crop dialog -------------------------------------------------------- */
-
 .pk-crop-overlay {
   z-index: 70;
 }
@@ -1583,8 +1540,6 @@ input:focus-visible {
   flex: 1;
   accent-color: var(--accent);
 }
-
-/* Settings ----------------------------------------------------------- */
 
 .pk-settings-inner {
   max-width: 760px;
@@ -1738,8 +1693,6 @@ input:focus-visible {
   height: 30px;
 }
 
-/* Boot / unlock / error screens -------------------------------------- */
-
 .pk-boot {
   display: grid;
   place-items: center;
@@ -1795,6 +1748,12 @@ input:focus-visible {
 
 .pk-boot-loading .pk-boot-mark {
   animation: pk-breathe 1.6s ease-in-out infinite;
+}
+
+.pk-hidden *,
+.pk-hidden *::before,
+.pk-hidden *::after {
+  animation-play-state: paused !important;
 }
 
 @keyframes pk-breathe {
@@ -1859,10 +1818,6 @@ input:focus-visible {
   margin-top: 20px;
 }
 
-/* ------------------------------------------------------------------ */
-/* Dark theme                                                          */
-/* ------------------------------------------------------------------ */
-
 :root[data-theme='dark'] button:focus-visible {
   outline-color: rgba(139, 180, 154, 0.6);
 }
@@ -1895,18 +1850,18 @@ input:focus-visible {
   background: rgba(255, 255, 255, 0.055);
 }
 
-:root[data-theme='dark'] .pk-nav-btn.is-active {
-  color: #f2eee2;
-  background: #4f7f68;
-  box-shadow:
-    0 0 0 3px rgba(126, 170, 144, 0.1),
-    0 4px 10px rgba(0, 0, 0, 0.3),
-    inset 0 1px 0 rgba(255, 255, 255, 0.1);
+:root[data-theme='dark'] .pk-nav-cards {
+  --nav-color: #527e99;
+  --nav-ring: rgb(125 173 202 / 10%);
 }
 
-:root[data-theme='dark'] .pk-nav-btn.is-active:hover {
+:root[data-theme='dark'] .pk-nav-btn[aria-current='page'] {
   color: #f2eee2;
-  background: #4f7f68;
+  background: var(--nav-color, #4f7f68);
+  box-shadow:
+    0 0 0 3px var(--nav-ring, rgba(126, 170, 144, 0.1)),
+    0 4px 10px rgba(0, 0, 0, 0.3),
+    inset 0 1px 0 rgba(255, 255, 255, 0.1);
 }
 
 :root[data-theme='dark'] .pk-theme-toggle {

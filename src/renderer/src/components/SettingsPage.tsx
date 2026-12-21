@@ -489,7 +489,7 @@ export function SettingsPage({
       }
       const result = await window.passkeeper.changeDataLocation(selection.path)
       if (result.ok) {
-        onToast('正在重启…')
+        window.location.reload()
         return
       }
       setLocationBusy(false)

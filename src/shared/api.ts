@@ -1,7 +1,6 @@
 import type {
   AppSettings,
   BootstrapResult,
-  EffectiveTheme,
   GetItemResult,
   ItemsResult,
   ModeChangeResult,
@@ -26,6 +25,7 @@ export interface PasskeeperApi {
   removeItem: (id: string) => Promise<ItemsResult>
   setFavorite: (id: string, favorite: boolean) => Promise<ItemsResult>
   reorderItems: (orderedIds: string[]) => Promise<ItemsResult>
+  copyCardField: (id: string, field: 'username' | 'expiry' | 'cvv') => Promise<OpResult>
   copyPassword: (id: string) => Promise<OpResult>
 
   updateSettings: (patch: Partial<AppSettings>) => Promise<SettingsResult>
@@ -34,13 +34,12 @@ export interface PasskeeperApi {
   openDataFolder: () => Promise<OpResult>
   selectDataFolder: () => Promise<SelectFolderResult>
   changeDataLocation: (targetDir: string) => Promise<OpResult>
-  setEffectiveTheme: (theme: EffectiveTheme) => Promise<OpResult>
   quitApp: () => void
   hideToTray: () => void
   cancelClosePrompt: () => void
   setOverlayDimmed: (dimmed: boolean) => void
 
-  onHideMiniRequested: (callback: () => void) => () => void
+  onMiniHidden: (callback: () => void) => () => void
   onCloseRequested: (callback: () => void) => () => void
   onNavigate: (callback: (target: NavigateTarget) => void) => () => void
 }
