@@ -1,4 +1,13 @@
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import {
+  lazy,
+  Suspense,
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState
+} from 'react'
 import { arrayMove } from '@dnd-kit/sortable'
 import { Plus, SearchX } from 'lucide-react'
 import { DEFAULT_SETTINGS } from '../../shared/contracts'
@@ -15,17 +24,22 @@ import type {
 } from '../../shared/contracts'
 import { makeSymbol, makeTone } from './lib/item'
 import type { PasswordItem, ViewMode } from './types'
-import { CardsPage } from './components/CardsPage'
 import { AddDialog } from './components/AddDialog'
 import { ClosePromptDialog } from './components/ClosePromptDialog'
 import { ConfirmDialog } from './components/ConfirmDialog'
 import { ErrorScreen, LoadingScreen, UnlockScreen } from './components/BootScreens'
-import { SettingsPage } from './components/SettingsPage'
 import { Sidebar } from './components/Sidebar'
 import { SortableSection } from './components/SortableSection'
 import { Toast } from './components/Toast'
 import { TooltipPrimitive } from './components/Tooltip'
 import { TopBar } from './components/TopBar'
+
+const CardsPage = lazy(() =>
+  import('./components/CardsPage').then((m) => ({ default: m.CardsPage }))
+)
+const SettingsPage = lazy(() =>
+  import('./components/SettingsPage').then((m) => ({ default: m.SettingsPage }))
+)
 
 type Phase = 'loading' | 'error' | 'locked' | 'ready'
 type ActiveView = 'cards' | 'vault' | 'settings'
@@ -196,7 +210,7 @@ export default function App() {
   useEffect(
     () =>
       window.passkeeper.onMiniHidden(() => {
-        setSettings((current) => ({ ...current, miniWidget: false }))
+        setSettings((current) => ({ ...current, miniWidget: false, hideTray: false }))
       }),
     []
   )
@@ -295,23 +309,34 @@ export default function App() {
     [hideRevealed]
   )
 
+  const cardItems = useMemo(
+    () => (activeView === 'cards' ? items.filter((item) => item.card) : []),
+    [activeView, items]
+  )
   const displayItems = useMemo<PasswordItem[]>(
     () =>
-      items
-        .filter((item) => !item.card)
-        .map((item) => ({
-          ...item,
-          symbol: makeSymbol(item.title),
-          tone: makeTone(item.title)
-        })),
-    [items]
+      activeView !== 'vault'
+        ? []
+        : items
+            .filter((item) => !item.card)
+            .map((item) => ({
+              ...item,
+              symbol: makeSymbol(item.title),
+              tone: makeTone(item.title)
+            })),
+    [activeView, items]
   )
 
   const normalizedQuery = query.trim().toLocaleLowerCase()
-  const matches = (item: PasswordItem) =>
-    `${item.title} ${item.username}`.toLocaleLowerCase().includes(normalizedQuery)
-
-  const visibleItems = normalizedQuery ? displayItems.filter(matches) : displayItems
+  const visibleItems = useMemo(
+    () =>
+      normalizedQuery
+        ? displayItems.filter((item) =>
+            [item.title, item.username].join(' ').toLocaleLowerCase().includes(normalizedQuery)
+          )
+        : displayItems,
+    [displayItems, normalizedQuery]
+  )
   const hasVisible = visibleItems.length > 0
   const dragDisabled = normalizedQuery.length > 0
 
@@ -551,26 +576,32 @@ export default function App() {
         />
 
         {activeView === 'cards' ? (
-          <CardsPage
-            onFavorite={handleFavorite}
-            onReorder={handleReorder}
-            onModalChange={setCardModalOpen}
-            onCopy={handleCopy}
-            items={items.filter((item) => item.card)}
-            onItems={setItems}
-            toast={showToast}
-          />
+          <Suspense fallback={<main className="pk-main" aria-busy="true" />}>
+            {' '}
+            <CardsPage
+              onFavorite={handleFavorite}
+              onReorder={handleReorder}
+              onModalChange={setCardModalOpen}
+              onCopy={handleCopy}
+              items={cardItems}
+              onItems={setItems}
+              toast={showToast}
+            />
+          </Suspense>
         ) : activeView === 'settings' ? (
-          <SettingsPage
-            settings={settings}
-            mode={mode}
-            vaultPath={vaultPath}
-            version={version}
-            onUpdateSettings={updateSettings}
-            onModeChanged={handleModeChanged}
-            onModalChange={setSettingsModalOpen}
-            onToast={showToast}
-          />
+          <Suspense fallback={<main className="pk-main" aria-busy="true" />}>
+            {' '}
+            <SettingsPage
+              settings={settings}
+              mode={mode}
+              vaultPath={vaultPath}
+              version={version}
+              onUpdateSettings={updateSettings}
+              onModeChanged={handleModeChanged}
+              onModalChange={setSettingsModalOpen}
+              onToast={showToast}
+            />
+          </Suspense>
         ) : (
           <main className="pk-main">
             <div className="pk-titlebar" aria-hidden="true" />
@@ -592,6 +623,7 @@ export default function App() {
               <div className="pk-scroll">
                 {hasVisible ? (
                   <SortableSection
+                    onDragStart={hideRevealed}
                     items={visibleItems}
                     view={settings.viewMode}
                     revealedId={revealed?.id ?? null}

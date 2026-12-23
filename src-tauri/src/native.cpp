@@ -10,7 +10,6 @@
 #include <cmath>
 #include <string>
 using namespace Gdiplus;
-constexpr int STATE_NONE = 0, STATE_FULLSCREEN = 1, STATE_COVERED = 2, COVER_PERCENT = 60;
 constexpr LONG FULLSCREEN_TOLERANCE = 2;
 #include "guard.h"
 
@@ -20,11 +19,16 @@ static UINT wake;
 static void (*action)(int);
 static std::wstring ini;
 static bool enabled, dark, expanded, press, drag, rightSide, miniMenu;
-static int mode, hover = -1, pressed = -1;
+static int mode, hover = -1, miniHover = -1, pressed = -1;
 static POINT center, offset, start, menuPoint;
 constexpr float MINI_SCALE = 42.f / 48.f;
 static float scale = 1, menuScale = 1, extent, from;
-static ULONGLONG began, hiddenAt;
+static ULONGLONG hiddenAt;
+static HANDLE frameTimer;
+static PTP_WAIT frameWait;
+static bool framePending;
+static double began, frameInterval, duration;
+constexpr UINT FRAME = WM_APP + 9;
 static HWINEVENTHOOK foreground;
 static HMONITOR monitor(POINT p) { return MonitorFromPoint(p, MONITOR_DEFAULTTONEAREST); }
 static RECT work(POINT p) {
@@ -63,44 +67,69 @@ static void box(Graphics& g, float w, float h, float r) {
   roundBox(g, dark ? Color(255, 78, 83, 76) : Color(255, 224, 218, 206), 12, 11, w, h, r);
   roundBox(g, surface(), 12.8f, 11.8f, w - 1.6f, h - 1.6f, r - .8f);
 }
-static void glyph(Graphics& g, int code, float x, float y, float size) {
+static void glyph(Graphics& g, int code, float x, float y, float size, Color color = ink()) {
   auto state = g.Save();
   g.TranslateTransform(x, y);
   g.ScaleTransform(size / 24, size / 24);
-  Pen p(ink(), 1.8f);
+  Pen p(color, 1.8f);
   p.SetStartCap(LineCapRound);
   p.SetEndCap(LineCapRound);
   p.SetLineJoin(LineJoinRound);
-  SolidBrush brush(ink());
+  SolidBrush brush(color);
+  if (code <= 2) g.TranslateTransform(-12.f, -12.f);
   if (code == 0) {
-    g.DrawArc(&p, -4, -9, 8, 10, 180, 180);
-    g.DrawLine(&p, -4, -4, -4, -2);
-    g.DrawLine(&p, 4, -4, 4, -2);
-    GraphicsPath b;
-    b.AddArc(-7, -2, 6, 6, 180, 90);
-    b.AddArc(1, -2, 6, 6, 270, 90);
-    b.AddArc(1, 2, 6, 6, 0, 90);
-    b.AddArc(-7, 2, 6, 6, 90, 90);
-    b.CloseFigure();
-    g.DrawPath(&p, &b);
-    g.FillEllipse(&brush, -1.2f, 1.f, 2.4f, 2.4f);
-    g.DrawLine(&p, 0, 2, 0, 4);
+    p.SetWidth(1.6f);
+    GraphicsPath lock;
+    lock.AddLine(8.1f, 10.6f, 8.1f, 8.1f);
+    lock.AddArc(8.1f, 4.2f, 7.8f, 7.8f, 180.f, 180.f);
+    lock.AddLine(15.9f, 8.1f, 15.9f, 10.6f);
+    lock.StartFigure();
+    lock.AddArc(5.3f, 10.4f, 6.f, 6.f, 180.f, 90.f);
+    lock.AddArc(12.7f, 10.4f, 6.f, 6.f, 270.f, 90.f);
+    lock.AddArc(12.7f, 13.8f, 6.f, 6.f, 0.f, 90.f);
+    lock.AddArc(5.3f, 13.8f, 6.f, 6.f, 90.f, 90.f);
+    lock.CloseFigure();
+    g.DrawPath(&p, &lock);
+    g.FillEllipse(&brush, 10.85f, 13.05f, 2.3f, 2.3f);
+    g.DrawLine(&p, 12.f, 15.f, 12.f, 16.7f);
   } else if (code == 1) {
-    g.DrawEllipse(&p, -8, -8, 8, 8);
-    g.DrawLine(&p, -1, -1, 8, 8);
-    g.DrawLine(&p, 4, 4, 7, 1);
-    g.DrawLine(&p, 7, 7, 9, 5);
+    p.SetWidth(1.7f);
+    GraphicsPath key;
+    key.AddArc(9.663f, 1.137f, 13.2f, 13.2f, 159.02f, 311.96f);
+    const PointF teeth[] = {{13.9f, 13.9f}, {11.8f, 16.f}, {9.f, 16.f}, {9.f, 18.8f},
+                            {6.2f, 18.8f},  {6.2f, 22.f},  {2.f, 22.f}, {2.f, 18.2f}};
+    key.AddLines(teeth, 8);
+    key.CloseFigure();
+    g.DrawPath(&p, &key);
+    g.FillEllipse(&brush, 15.65f, 5.25f, 3.1f, 3.1f);
   } else if (code == 2) {
-    g.DrawRectangle(&p, -10, -7, 20, 14);
-    g.DrawLine(&p, -10, -2, 10, -2);
-    g.DrawLine(&p, -6, 3, -3, 3);
+    GraphicsPath card(FillModeAlternate);
+    card.AddArc(1.5f, 4.f, 6.f, 6.f, 180.f, 90.f);
+    card.AddArc(16.5f, 4.f, 6.f, 6.f, 270.f, 90.f);
+    card.AddLine(22.5f, 8.f, 1.5f, 8.f);
+    card.CloseFigure();
+    card.AddLine(1.5f, 10.f, 22.5f, 10.f);
+    card.AddArc(16.5f, 14.f, 6.f, 6.f, 0.f, 90.f);
+    card.AddArc(1.5f, 14.f, 6.f, 6.f, 90.f, 90.f);
+    card.CloseFigure();
+    card.AddArc(4.65f, 15.f, 1.7f, 1.7f, 90.f, 180.f);
+    card.AddArc(9.05f, 15.f, 1.7f, 1.7f, 270.f, 180.f);
+    card.CloseFigure();
+    g.FillPath(&brush, &card);
   } else if (code == 3) {
-    g.DrawEllipse(&p, -7, -7, 14, 14);
-    g.DrawEllipse(&p, -2, -2, 4, 4);
-    for (int i = 0; i < 8; i++) {
-      g.DrawLine(&p, 0, -7, 0, -10);
-      g.RotateTransform(45);
+    p.SetWidth(1.75f);
+    GraphicsPath gear;
+    for (int i = 0; i < 6; ++i) {
+      float angle = 60.f * i;
+      float rad = angle * 0.01745329252f;
+      float dx = std::sin(rad), dy = -std::cos(rad);
+      gear.AddArc(7.66f * dx - 2.34f, 7.66f * dy - 2.34f, 4.68f, 4.68f, angle - 174.9f, 169.8f);
+      gear.AddArc(8.07f * dx - 4.66f * dy - 2.34f, 8.07f * dy + 4.66f * dx - 2.34f, 4.68f, 4.68f,
+                  angle + 174.9f, -109.8f);
     }
+    gear.CloseFigure();
+    g.DrawPath(&p, &gear);
+    g.DrawEllipse(&p, -3, -3, 6, 6);
   } else if (code == 4) {
     g.DrawArc(&p, -8, -8, 16, 16, -55, 290);
     g.DrawLine(&p, 0, -10, 0, 0);
@@ -111,29 +140,72 @@ static void glyph(Graphics& g, int code, float x, float y, float size) {
   }
   g.Restore(state);
 }
+static void miniButton(Graphics& g, int code, float x, float opacity) {
+  bool hot = miniHover == code && !drag && (!press || pressed == code);
+  Color color = ink();
+  if (hot) {
+    Color accent = code == 2 ? (dark ? Color(82, 126, 153) : Color(66, 103, 127))
+                             : (dark ? Color(77, 124, 101) : Color(63, 107, 85));
+    if (press) {
+      color = Color(251, 248, 241);
+    } else {
+      color = dark ? (code == 2 ? Color(174, 215, 239) : Color(181, 222, 196)) : accent;
+      accent = Color(dark ? 92 : 38, accent.GetR(), accent.GetG(), accent.GetB());
+    }
+    SolidBrush highlight(accent);
+    g.FillEllipse(&highlight, x - 17.f, 18.f, 34.f, 34.f);
+  }
+  color.SetValue(Color::MakeARGB(BYTE(255 * opacity), color.GetR(), color.GetG(), color.GetB()));
+  glyph(g, code, x, 35, 20.f, color);
+}
 static int count() { return miniMenu ? 2 : 3; }
+struct Surface {
+  HDC dc{};
+  HBITMAP bitmap{};
+  HGDIOBJ old{};
+  void* pixels{};
+  int stride{}, height{};
+
+  void release() {
+    if (old) SelectObject(dc, old);
+    if (bitmap) DeleteObject(bitmap);
+    if (dc) DeleteDC(dc);
+    *this = {};
+  }
+
+  bool prepare(int w, int h) {
+    if (bitmap && stride == w * 4 && height == h) return true;
+    release();
+    dc = CreateCompatibleDC(nullptr);
+    if (!dc) return false;
+    BITMAPINFO bi = {};
+    bi.bmiHeader.biSize = sizeof(BITMAPINFOHEADER);
+    bi.bmiHeader.biWidth = w;
+    bi.bmiHeader.biHeight = -h;
+    bi.bmiHeader.biPlanes = 1;
+    bi.bmiHeader.biBitCount = 32;
+    bitmap = CreateDIBSection(dc, &bi, DIB_RGB_COLORS, &pixels, nullptr, 0);
+    if (!bitmap) {
+      release();
+      return false;
+    }
+    old = SelectObject(dc, bitmap);
+    stride = w * 4;
+    height = h;
+    return true;
+  }
+};
+static Surface miniSurface, menuSurface;
 static void paint(bool menu) {
   float s = menu ? menuScale : scale;
   float width = menu ? 160 : 48 + extent, height = menu ? count() * 36.f + 14 : 48;
   int w = px(width + 24, s), h = px(height + 26, s);
   POINT at = menu ? menuPoint
                   : POINT{center.x - px(36 + (rightSide ? 0 : extent), s), center.y - px(35, s)};
-  HDC dc = CreateCompatibleDC(nullptr);
-  BITMAPINFO bi = {};
-  bi.bmiHeader.biSize = sizeof(BITMAPINFOHEADER);
-  bi.bmiHeader.biWidth = w;
-  bi.bmiHeader.biHeight = -h;
-  bi.bmiHeader.biPlanes = 1;
-  bi.bmiHeader.biBitCount = 32;
-  void* pixels = nullptr;
-  auto bitmap = CreateDIBSection(dc, &bi, DIB_RGB_COLORS, &pixels, nullptr, 0);
-  if (!bitmap) {
-    DeleteDC(dc);
-    return;
-  }
-  auto old = SelectObject(dc, bitmap);
+  auto& surface = menu ? menuSurface : miniSurface;
+  if (!surface.prepare(menu ? w : px(160, s), h)) return;
   {
-    Bitmap image(w, h, w * 4, PixelFormat32bppPARGB, (BYTE*)pixels);
+    Bitmap image(w, h, surface.stride, PixelFormat32bppPARGB, (BYTE*)surface.pixels);
     Graphics g(&image);
     g.SetSmoothingMode(SmoothingModeAntiAlias);
     g.Clear(Color(0, 0, 0, 0));
@@ -154,7 +226,7 @@ static void paint(bool menu) {
           Pen line(Color(48, 135, 135, 120));
           g.DrawLine(&line, 26.f, y - 1, 158.f, y - 1);
         }
-        glyph(g, code, 36, y + 17, 17);
+        glyph(g, code, 36, y + 17, code == 3 ? 19 : 17);
         g.DrawString(code == 4   ? L"退出"
                      : code == 5 ? L"隐藏迷你小窗"
                      : code == 3 ? L"设置"
@@ -163,13 +235,16 @@ static void paint(bool menu) {
       }
     } else {
       float x = 36 + (rightSide ? 0 : extent), dir = rightSide ? 1.f : -1.f;
-      glyph(g, 0, x, 35, 22);
+      glyph(g, 0, x, 35, 22.f);
       if (extent > 0) {
         Pen line(Color(75, 126, 126, 114), 1.f);
         for (int n = 0; n < 2; n++) {
           float d = 24 + n * 44.f;
-          if (extent > d - 12) g.DrawLine(&line, x + dir * d, 24.f, x + dir * d, 46.f);
-          if (extent > d + 14) glyph(g, n == 0 ? 2 : 1, x + dir * (d + 22), 35, 18);
+          float divider = std::clamp((extent - d + 12) / 16, 0.f, 1.f);
+          line.SetColor(Color(BYTE(75 * divider), 126, 126, 114));
+          if (divider > 0) g.DrawLine(&line, x + dir * d, 24.f, x + dir * d, 46.f);
+          float opacity = std::clamp((extent - d - 2) / 18, 0.f, 1.f);
+          if (opacity > 0) miniButton(g, n == 0 ? 2 : 1, x + dir * (d + 22), opacity);
         }
       }
     }
@@ -177,10 +252,8 @@ static void paint(bool menu) {
   SIZE size{w, h};
   POINT src{};
   BLENDFUNCTION blend{AC_SRC_OVER, 0, 255, AC_SRC_ALPHA};
-  UpdateLayeredWindow(menu ? popup : mini, nullptr, &at, &size, dc, &src, 0, &blend, ULW_ALPHA);
-  SelectObject(dc, old);
-  DeleteObject(bitmap);
-  DeleteDC(dc);
+  UpdateLayeredWindow(menu ? popup : mini, nullptr, &at, &size, surface.dc, &src, 0, &blend,
+                      ULW_ALPHA);
 }
 static void dismiss() {
   if (IsWindowVisible(popup)) {
@@ -258,19 +331,74 @@ static LRESULT CALLBACK menuProc(HWND w, UINT m, WPARAM k, LPARAM l) {
 }
 static void guard() {
   if (press || !enabled) return;
-  bool hide = probeWindow(mini, 12. / (72 + extent), 11. / 74, (48 + extent) / (72 + extent),
-                          48. / 74) != 0;
-  if (hide) {
+  if (fullscreenOnMonitor(monitor(center))) {
     if (miniMenu) dismiss();
-    if (IsWindowVisible(mini)) ShowWindow(mini, SW_HIDE);
-  } else if (!IsWindowVisible(mini))
+    if (IsWindowVisible(mini)) {
+      miniHover = -1;
+      ShowWindow(mini, SW_HIDE);
+    }
+  } else if (!IsWindowVisible(mini)) {
+    paint(false);
     ShowWindow(mini, SW_SHOWNOACTIVATE);
+  }
+}
+static double nowMs() {
+  static const double factor = [] {
+    LARGE_INTEGER frequency;
+    QueryPerformanceFrequency(&frequency);
+    return 1000.0 / frequency.QuadPart;
+  }();
+  LARGE_INTEGER ticks;
+  QueryPerformanceCounter(&ticks);
+  return ticks.QuadPart * factor;
+}
+static double refreshInterval() {
+  MONITORINFOEX info{};
+  info.cbSize = sizeof(info);
+  DEVMODE display{};
+  display.dmSize = sizeof(display);
+  if (GetMonitorInfo(monitor(center), &info) &&
+      EnumDisplaySettings(info.szDevice, ENUM_CURRENT_SETTINGS, &display) &&
+      display.dmDisplayFrequency > 1)
+    return 1000.0 / std::clamp<DWORD>(display.dmDisplayFrequency, 30, 480);
+  return 1000.0 / 60;
+}
+static void requestFrame() {
+  if (framePending) return;
+  framePending = true;
+  double elapsed = nowMs() - began;
+  double next = (std::floor(elapsed / frameInterval) + 1) * frameInterval;
+  LARGE_INTEGER due;
+  due.QuadPart = -std::max<LONGLONG>(1, LONGLONG((next - elapsed) * 10000));
+  if (frameWait && SetWaitableTimer(frameTimer, &due, 0, nullptr, nullptr, FALSE)) {
+    SetThreadpoolWait(frameWait, frameTimer, nullptr);
+  } else {
+    SetTimer(mini, 2, 10, nullptr);
+  }
 }
 static void animate(bool open) {
+  miniHover = -1;
   expanded = open;
-  began = GetTickCount64();
   from = extent;
-  SetTimer(mini, 2, 12, nullptr);
+  frameInterval = refreshInterval();
+  duration = (open ? 220.0 : 180.0) * std::sqrt(std::abs((open ? 88.f : 0.f) - from) / 88.f);
+  began = nowMs();
+  if (duration > 0)
+    requestFrame();
+  else
+    paint(false);
+}
+static void drawFrame() {
+  framePending = false;
+  if (!enabled || duration <= 0) return;
+  float t = float(std::min(1.0, (nowMs() - began) / duration));
+  float progress = expanded ? t * (2 - t) : t * t * (3 - 2 * t);
+  extent = from + ((expanded ? 88.f : 0.f) - from) * progress;
+  if (t < 1)
+    requestFrame();
+  else
+    duration = 0;
+  paint(false);
 }
 static void theme() {
   DWORD value = 1, bytes = 4;
@@ -312,11 +440,12 @@ static LRESULT CALLBACK miniProc(HWND w, UINT m, WPARAM k, LPARAM l) {
         guard();
       }
       if (k == 2) {
-        float t = std::min(1.f, (GetTickCount64() - began) / 230.f);
-        extent = from + ((expanded ? 88.f : 0.f) - from) * (1 - (1 - t) * (1 - t) * (1 - t));
-        if (t >= 1) KillTimer(w, 2);
-        paint(false);
+        KillTimer(w, 2);
+        drawFrame();
       }
+      return 0;
+    case FRAME:
+      drawFrame();
       return 0;
     case WM_APP + 8:
       if (enabled) SetTimer(w, 3, 45, nullptr);
@@ -334,23 +463,43 @@ static LRESULT CALLBACK miniProc(HWND w, UINT m, WPARAM k, LPARAM l) {
       pressed = hit(start);
       press = true;
       drag = false;
+      miniHover = pressed;
       SetCapture(w);
+      paint(false);
       return 0;
     case WM_MOUSEMOVE:
-      if (press && pressed == 0) {
+      if (!enabled) return 0;
+      if (!press || pressed != 0) {
+        TRACKMOUSEEVENT track{sizeof(track), TME_LEAVE, w, 0};
+        TrackMouseEvent(&track);
+        GetCursorPos(&p);
+        int next = hit(p);
+        if (next != miniHover) {
+          miniHover = next;
+          paint(false);
+        }
+      } else {
         GetCursorPos(&p);
         if (!drag && std::abs(p.x - start.x) + std::abs(p.y - start.y) < px(4, scale)) return 0;
+        bool firstMove = !drag;
         drag = true;
+        miniHover = -1;
         float old = scale;
         bool side = rightSide;
         center = {p.x - offset.x, p.y - offset.y};
         scale = dpi(center) * MINI_SCALE;
         rightSide = center.x - work(center).left < px(112, scale);
-        if (old != scale || side != rightSide)
+        if (firstMove || old != scale || side != rightSide)
           paint(false);
         else
           SetWindowPos(w, nullptr, center.x - px(36 + (rightSide ? 0 : extent), scale),
                        center.y - px(35, scale), 0, 0, SWP_NOACTIVATE | SWP_NOSIZE | SWP_NOZORDER);
+      }
+      return 0;
+    case WM_MOUSELEAVE:
+      if (miniHover >= 0) {
+        miniHover = -1;
+        paint(false);
       }
       return 0;
     case WM_LBUTTONUP: {
@@ -372,11 +521,18 @@ static LRESULT CALLBACK miniProc(HWND w, UINT m, WPARAM k, LPARAM l) {
           animate(false);
           action(pressed);
         }
+      } else {
+        miniHover = hit(p);
+        paint(false);
       }
       return 0;
     }
     case WM_CAPTURECHANGED:
-      press = drag = false;
+      if (press) {
+        press = drag = false;
+        miniHover = -1;
+        paint(false);
+      }
       return 0;
     case WM_CLOSE:
       return 0;
@@ -403,6 +559,12 @@ extern "C" void desktop_init(void (*fn)(int), const wchar_t* file) {
                           WS_POPUP, 0, 0, 1, 1, nullptr, nullptr, c.hInstance, nullptr);
   };
   mini = create(L"PassKeeperMini", miniProc, WS_EX_NOACTIVATE);
+  frameTimer = CreateWaitableTimerEx(nullptr, nullptr, CREATE_WAITABLE_TIMER_HIGH_RESOLUTION,
+                                     TIMER_MODIFY_STATE | SYNCHRONIZE);
+  if (frameTimer)
+    frameWait = CreateThreadpoolWait([](PTP_CALLBACK_INSTANCE, void*, PTP_WAIT,
+                                        TP_WAIT_RESULT) { PostMessage(mini, FRAME, 0, 0); },
+                                     nullptr, nullptr);
   popup = create(L"PassKeeperPopup", menuProc, 0);
   RECT area = work({0, 0});
   center.x = (LONG)GetPrivateProfileInt(L"Mini", L"x", area.right - 65, file);
@@ -411,7 +573,7 @@ extern "C" void desktop_init(void (*fn)(int), const wchar_t* file) {
   foreground = SetWinEventHook(EVENT_SYSTEM_FOREGROUND, EVENT_SYSTEM_FOREGROUND, nullptr, changed,
                                0, 0, WINEVENT_OUTOFCONTEXT | WINEVENT_SKIPOWNPROCESS);
 }
-extern "C" void desktop_update(bool visible, int style) {
+extern "C" bool desktop_update(bool visible, int style) {
   mode = style;
   theme();
   enabled = visible;
@@ -421,13 +583,15 @@ extern "C" void desktop_update(bool visible, int style) {
     SetTimer(mini, 1, 650, nullptr);
   } else {
     KillTimer(mini, 1);
-    KillTimer(mini, 2);
+    duration = 0;
     KillTimer(mini, 3);
     ShowWindow(mini, SW_HIDE);
+    miniHover = -1;
     expanded = false;
     extent = 0;
   }
   if (IsWindowVisible(popup)) paint(true);
+  return enabled && IsWindow(mini);
 }
 extern "C" void desktop_activate(const wchar_t* file) {
   UINT message = RegisterWindowMessage(file);
@@ -441,6 +605,14 @@ extern "C" void desktop_menu() {
 extern "C" void desktop_close() {
   enabled = false;
   UnhookWinEvent(foreground);
+  if (frameWait) {
+    SetThreadpoolWait(frameWait, nullptr, nullptr);
+    WaitForThreadpoolWaitCallbacks(frameWait, TRUE);
+    CloseThreadpoolWait(frameWait);
+  }
+  if (frameTimer) CloseHandle(frameTimer);
+  miniSurface.release();
+  menuSurface.release();
   DestroyWindow(popup);
   DestroyWindow(mini);
   GdiplusShutdown(token);

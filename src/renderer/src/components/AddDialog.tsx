@@ -1,4 +1,13 @@
-import { useCallback, useEffect, useRef, useState, type ChangeEvent, type FormEvent } from 'react'
+import {
+  lazy,
+  Suspense,
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  type ChangeEvent,
+  type FormEvent
+} from 'react'
 import { Dialog } from 'radix-ui'
 import { Eye, EyeOff, ImagePlus, LockKeyhole, NotepadText, UserRound, X } from 'lucide-react'
 import {
@@ -6,7 +15,7 @@ import {
   type VaultItemFull,
   type VaultItemInput
 } from '../../../shared/contracts'
-import { CropDialog } from './CropDialog'
+const CropDialog = lazy(() => import('./CropDialog').then((m) => ({ default: m.CropDialog })))
 
 interface AddDialogProps {
   open: boolean
@@ -34,7 +43,10 @@ export function AddDialog({ open, initial, onOpenChange, onSave }: AddDialogProp
   const [fileInputKey, setFileInputKey] = useState(0)
 
   useEffect(() => {
-    if (!open) return
+    if (!open) {
+      setCropSource(null)
+      return
+    }
     setTitle(initial?.title ?? '')
     setUsername(initial?.username ?? '')
     setPassword(initial?.password ?? '')
@@ -47,6 +59,10 @@ export function AddDialog({ open, initial, onOpenChange, onSave }: AddDialogProp
     setCropSource(null)
     setFileInputKey((value) => value + 1)
   }, [open, initial])
+
+  useEffect(() => {
+    if (cropSource) return () => URL.revokeObjectURL(cropSource)
+  }, [cropSource])
 
   const isEdit = initial !== null
   const titleMissing = submitted && !title.trim()
@@ -65,16 +81,7 @@ export function AddDialog({ open, initial, onOpenChange, onSave }: AddDialogProp
       return
     }
     setError(null)
-    const reader = new FileReader()
-    reader.onload = () => {
-      if (typeof reader.result === 'string' && reader.result.startsWith('data:image/')) {
-        setCropSource(reader.result)
-      } else {
-        setError('无法读取该图片')
-      }
-    }
-    reader.onerror = () => setError('无法读取该图片')
-    reader.readAsDataURL(file)
+    setCropSource(URL.createObjectURL(file))
   }
 
   const handleCropConfirm = useCallback((dataUrl: string) => {
@@ -273,12 +280,17 @@ export function AddDialog({ open, initial, onOpenChange, onSave }: AddDialogProp
         </Dialog.Portal>
       </Dialog.Root>
 
-      <CropDialog
-        open={cropSource !== null}
-        imageSrc={cropSource}
-        onCancel={() => setCropSource(null)}
-        onConfirm={handleCropConfirm}
-      />
+      {cropSource && (
+        <Suspense fallback={null}>
+          {' '}
+          <CropDialog
+            open
+            imageSrc={cropSource}
+            onCancel={() => setCropSource(null)}
+            onConfirm={handleCropConfirm}
+          />
+        </Suspense>
+      )}
     </>
   )
 }

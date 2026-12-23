@@ -1,6 +1,6 @@
-import { useState, type ReactNode } from 'react'
+import { useState } from 'react'
 import { DropdownMenu } from 'radix-ui'
-import { Ellipsis, Eye, EyeOff, GripVertical, Heart, Pencil, Trash2 } from 'lucide-react'
+import { Ellipsis, Eye, EyeOff, Heart, Pencil, Trash2 } from 'lucide-react'
 import type { PasswordItem } from '../types'
 import { IconTile } from './IconTile'
 import { SecretDisplay } from './SecretDisplay'
@@ -9,20 +9,11 @@ export interface ItemViewProps {
   item: PasswordItem
   revealed: boolean
   plaintext?: string | null
-  dragHandle: ReactNode
   onReveal: (id: string) => void
   onCopy: (item: PasswordItem) => void
   onFavorite: (id: string) => void
   onEdit: (id: string) => void
   onDelete: (item: PasswordItem) => void
-}
-
-export function StaticDragHandle() {
-  return (
-    <span className="pk-drag pk-drag-static" aria-hidden="true">
-      <GripVertical size={16} strokeWidth={1.8} />
-    </span>
-  )
 }
 
 export function HeartButton({
@@ -32,22 +23,15 @@ export function HeartButton({
   item: Pick<PasswordItem, 'id' | 'favorite'>
   onFavorite: (id: string) => void
 }) {
-  const [pulse, setPulse] = useState(0)
-
   return (
     <button
       type="button"
       className={`pk-action-btn pk-heart ${item.favorite ? 'is-on' : ''}`}
       aria-label={item.favorite ? '取消收藏' : '收藏'}
       aria-pressed={item.favorite}
-      onClick={() => {
-        setPulse((value) => value + 1)
-        onFavorite(item.id)
-      }}
+      onClick={() => onFavorite(item.id)}
     >
-      <span key={pulse} className={pulse > 0 ? 'pk-heart-pop' : undefined}>
-        <Heart size={18} strokeWidth={1.9} fill={item.favorite ? 'currentColor' : 'none'} />
-      </span>
+      <Heart size={18} strokeWidth={1.9} fill={item.favorite ? 'currentColor' : 'none'} />
     </button>
   )
 }
@@ -107,7 +91,6 @@ export function PasswordRowView({
   item,
   revealed,
   plaintext,
-  dragHandle,
   onReveal,
   onCopy,
   onFavorite,
@@ -118,7 +101,6 @@ export function PasswordRowView({
 
   return (
     <div className={`pk-item pk-row ${menuOpen ? 'is-menu-open' : ''}`}>
-      {dragHandle}
       <IconTile symbol={item.symbol} tone={item.tone} icon={item.icon} size="md" />
       <div className="pk-item-text">
         <div className="pk-item-title">{item.title}</div>
@@ -145,7 +127,6 @@ export function PasswordCardView({
   item,
   revealed,
   plaintext,
-  dragHandle,
   onReveal,
   onCopy,
   onFavorite,
@@ -157,7 +138,6 @@ export function PasswordCardView({
   return (
     <div className={`pk-item pk-card ${menuOpen ? 'is-menu-open' : ''}`}>
       <div className="pk-card-top">
-        {dragHandle}
         <IconTile symbol={item.symbol} tone={item.tone} icon={item.icon} size="lg" />
         <div className="pk-item-text">
           <div className="pk-item-title">{item.title}</div>

@@ -155,6 +155,7 @@ export const AppSettingsSchema = z.object({
   themeMode: ThemeModeSchema,
   viewMode: ViewModeSchema,
   miniWidget: z.boolean().default(false),
+  hideTray: z.boolean().default(false),
   closeAction: CloseActionSchema.default('ask')
 })
 export type AppSettings = z.infer<typeof AppSettingsSchema>
@@ -163,6 +164,7 @@ export const AppSettingsPatchSchema = z.object({
   themeMode: ThemeModeSchema.optional(),
   viewMode: ViewModeSchema.optional(),
   miniWidget: z.boolean().optional(),
+  hideTray: z.boolean().optional(),
   closeAction: CloseActionSchema.optional()
 })
 
@@ -170,6 +172,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
   themeMode: 'system',
   viewMode: 'rows',
   miniWidget: false,
+  hideTray: false,
   closeAction: 'ask'
 }
 

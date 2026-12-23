@@ -7,8 +7,7 @@ import {
   closestCenter,
   useSensor,
   useSensors,
-  type DragEndEvent,
-  type DragStartEvent
+  type DragEndEvent
 } from '@dnd-kit/core'
 import {
   SortableContext,
@@ -17,14 +16,13 @@ import {
   verticalListSortingStrategy
 } from '@dnd-kit/sortable'
 import type { PasswordItem, ViewMode } from '../types'
-import { SORT_TRANSITION } from '../lib/drag'
-import { SortablePassword } from './SortableItem'
-import { PasswordCardView, PasswordRowView, StaticDragHandle } from './ItemViews'
+import { SortableItem } from './SortableItem'
+import { PasswordCardView, PasswordRowView } from './ItemViews'
 
-export function useSortSensors(distance = 5) {
+export function useSortSensors() {
   return useSensors(
     useSensor(PointerSensor, {
-      activationConstraint: { distance }
+      activationConstraint: { distance: 3 }
     }),
     useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates })
   )
@@ -35,6 +33,7 @@ interface SortableSectionProps {
   revealedId: string | null
   revealedPlain: string | null
   dragDisabled: boolean
+  onDragStart: () => void
   onReveal: (id: string) => void
   onCopy: (item: PasswordItem) => void
   onFavorite: (id: string) => void
@@ -49,6 +48,7 @@ export function SortableSection({
   revealedId,
   revealedPlain,
   dragDisabled,
+  onDragStart,
   onReveal,
   onCopy,
   onFavorite,
@@ -56,19 +56,10 @@ export function SortableSection({
   onDelete,
   onReorder
 }: SortableSectionProps) {
-  const [active, setActive] = useState<{ id: string; width: number } | null>(null)
-
+  const [active, setActive] = useState<string | null>(null)
   const sensors = useSortSensors()
-  const activeItem = active ? (items.find((item) => item.id === active.id) ?? null) : null
-
-  const handleDragStart = (event: DragStartEvent) => {
-    const initialRect = event.active.rect.current.initial
-    const target = event.activatorEvent.target
-    const element = target instanceof Element ? target.closest('.pk-sortable') : null
-    const width = initialRect?.width || element?.getBoundingClientRect().width || 320
-    setActive({ id: String(event.active.id), width })
-  }
-
+  const activeItem = active ? items.find((item) => item.id === active) : null
+  const View = view === 'rows' ? PasswordRowView : PasswordCardView
   const handleDragEnd = (event: DragEndEvent) => {
     const { active: activeEvent, over } = event
     setActive(null)
@@ -84,7 +75,10 @@ export function SortableSection({
       <DndContext
         sensors={sensors}
         collisionDetection={closestCenter}
-        onDragStart={handleDragStart}
+        onDragStart={({ active }) => {
+          onDragStart()
+          setActive(String(active.id))
+        }}
         onDragEnd={handleDragEnd}
         onDragCancel={() => setActive(null)}
       >
@@ -94,53 +88,40 @@ export function SortableSection({
         >
           <div className={view === 'cards' ? 'pk-grid' : 'pk-stack'}>
             {items.map((item) => (
-              <SortablePassword
+              <SortableItem
                 key={item.id}
-                item={item}
-                view={view}
-                revealed={revealedId === item.id}
-                plaintext={revealedId === item.id ? revealedPlain : null}
-                dragDisabled={dragDisabled}
-                onReveal={onReveal}
-                onCopy={onCopy}
-                onFavorite={onFavorite}
-                onEdit={onEdit}
-                onDelete={onDelete}
-              />
+                id={item.id}
+                description="可排序密码"
+                disabled={dragDisabled}
+                className={view === 'cards' ? 'is-card' : ''}
+              >
+                <View
+                  item={item}
+                  revealed={revealedId === item.id}
+                  plaintext={revealedId === item.id ? revealedPlain : null}
+                  onReveal={onReveal}
+                  onCopy={onCopy}
+                  onFavorite={onFavorite}
+                  onEdit={onEdit}
+                  onDelete={onDelete}
+                />
+              </SortableItem>
             ))}
           </div>
         </SortableContext>
 
-        <DragOverlay dropAnimation={SORT_TRANSITION}>
-          {activeItem ? (
-            <div className="pk-drag-overlay" style={{ width: active?.width ?? 320 }}>
-              {view === 'rows' ? (
-                <PasswordRowView
-                  item={activeItem}
-                  revealed={revealedId === activeItem.id}
-                  plaintext={revealedId === activeItem.id ? revealedPlain : null}
-                  dragHandle={<StaticDragHandle />}
-                  onReveal={noop}
-                  onCopy={noop}
-                  onFavorite={noop}
-                  onEdit={noop}
-                  onDelete={noop}
-                />
-              ) : (
-                <PasswordCardView
-                  item={activeItem}
-                  revealed={revealedId === activeItem.id}
-                  plaintext={revealedId === activeItem.id ? revealedPlain : null}
-                  dragHandle={<StaticDragHandle />}
-                  onReveal={noop}
-                  onCopy={noop}
-                  onFavorite={noop}
-                  onEdit={noop}
-                  onDelete={noop}
-                />
-              )}
-            </div>
-          ) : null}
+        <DragOverlay className="pk-drag-overlay" dropAnimation={null} adjustScale={false}>
+          {activeItem && (
+            <View
+              item={activeItem}
+              revealed={false}
+              onReveal={noop}
+              onCopy={noop}
+              onFavorite={noop}
+              onEdit={noop}
+              onDelete={noop}
+            />
+          )}
         </DragOverlay>
       </DndContext>
     </section>

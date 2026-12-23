@@ -166,7 +166,8 @@ impl Vault {
         } else {
             anchor.clone()
         };
-        let settings=read(&dir.join("settings.json")).ok().filter(V::is_object).unwrap_or(json!({"themeMode":"system","viewMode":"rows","closeAction":"ask","miniWidget":false}));
+        let mut settings=read(&dir.join("settings.json")).ok().filter(V::is_object).unwrap_or(json!({"themeMode":"system","viewMode":"rows","closeAction":"ask","miniWidget":false}));
+        settings["hideTray"] = json!(settings["miniWidget"] == true && settings["hideTray"] == true);
         Ok(Self {
             anchor,
             dir,
@@ -183,12 +184,15 @@ impl Vault {
                 "themeMode" => matches!(text(value), "system" | "light" | "dark"),
                 "closeAction" => matches!(text(value), "tray" | "quit" | "ask"),
                 "viewMode" => matches!(text(value), "rows" | "cards"),
-                "miniWidget" => value.is_boolean(),
+                "miniWidget" | "hideTray" => value.is_boolean(),
                 _ => false,
             } {
                 return Err("INVALID_INPUT");
             }
             next[key] = value.clone()
+        }
+        if next["miniWidget"] != true {
+            next["hideTray"] = json!(false);
         }
         save(&self.dir.join("settings.json"), &next)?;
         self.settings = next;

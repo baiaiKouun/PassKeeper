@@ -254,6 +254,8 @@
 }
 .wallet-actions button:not(.is-on) {
   opacity: 0;
+}
+.wallet-actions button:not(.is-on):not(.pk-heart) {
   transition: opacity 0.15s;
 }
 .wallet-tile:hover .wallet-actions button,
@@ -432,10 +434,6 @@
   flex: 1;
 }
 
-.wallet-tile[aria-disabled='false'] {
-  touch-action: none;
-}
-
 .wallet-tile.is-dragging .wallet-actions {
   pointer-events: none;
   opacity: 0;
@@ -457,8 +455,4 @@
 .wallet-actions .pk-heart svg {
   width: 4.7cqw;
   height: 4.7cqw;
-}
-.wallet-actions .pk-heart span {
-  display: grid;
-  place-items: center;
 }

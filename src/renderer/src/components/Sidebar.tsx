@@ -1,4 +1,4 @@
-import { CreditCard, Settings } from 'lucide-react'
+import { Settings } from 'lucide-react'
 import { BrandMark } from './BrandMark'
 
 interface SidebarProps {
@@ -8,21 +8,25 @@ interface SidebarProps {
   onToggleTheme: () => void
 }
 
-function KeyMark({ size = 22 }: { size?: number }) {
+function KeyMark() {
   return (
-    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" aria-hidden="true">
-      <circle cx="8.2" cy="8.2" r="4.15" stroke="currentColor" strokeWidth="1.9" />
+    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" aria-hidden="true">
       <path
-        d="M11.15 11.15 20.15 20.15"
+        d="M10.1 10.1a6.6 6.6 0 1 1 3.8 3.8L11.8 16H9v2.8H6.2V22H2v-3.8Z"
         stroke="currentColor"
-        strokeWidth="1.9"
-        strokeLinecap="round"
+        strokeWidth="1.7"
+        strokeLinejoin="round"
       />
+      <circle cx="17.2" cy="6.8" r="1.55" fill="currentColor" />
+    </svg>
+  )
+}
+function CardMark() {
+  return (
+    <svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
       <path
-        d="M15.7 15.7 18.2 13.2M18.15 18.15 20.65 15.65"
-        stroke="currentColor"
-        strokeWidth="1.9"
-        strokeLinecap="round"
+        fillRule="evenodd"
+        d="M1.5 8V7a3 3 0 0 1 3-3h15a3 3 0 0 1 3 3v1Zm0 2h21v7a3 3 0 0 1-3 3h-15a3 3 0 0 1-3-3Zm4 5a.85.85 0 0 0 0 1.7h4.4a.85.85 0 0 0 0-1.7Z"
       />
     </svg>
   )
@@ -46,7 +50,7 @@ export function Sidebar({ theme, activeView, onNavigate, onToggleTheme }: Sideba
           aria-current={activeView === 'vault' ? 'page' : undefined}
           onClick={() => onNavigate('vault')}
         >
-          <KeyMark size={22} />
+          <KeyMark />
         </button>
         <button
           type="button"
@@ -55,7 +59,7 @@ export function Sidebar({ theme, activeView, onNavigate, onToggleTheme }: Sideba
           aria-current={activeView === 'cards' ? 'page' : undefined}
           onClick={() => onNavigate('cards')}
         >
-          <CreditCard size={20} strokeWidth={1.75} />
+          <CardMark />
         </button>
       </nav>
 

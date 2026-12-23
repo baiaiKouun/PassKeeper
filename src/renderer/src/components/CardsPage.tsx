@@ -1,10 +1,9 @@
 import { useState, useEffect, useMemo, useRef } from 'react'
 import { DndContext, DragOverlay, closestCenter } from '@dnd-kit/core'
 import { SortableContext, rectSortingStrategy } from '@dnd-kit/sortable'
-import { useSortableItem } from './SortableItem'
+import { SortableItem } from './SortableItem'
 import { useSortSensors } from './SortableSection'
 import { HeartButton } from './ItemViews'
-import type { ReactNode } from 'react'
 import { Tooltip } from './Tooltip'
 import { Dialog } from 'radix-ui'
 import { Eye, EyeOff, Pencil, FlipHorizontal2, X, Trash2 } from 'lucide-react'
@@ -20,36 +19,6 @@ import { bank, category, CardFace } from './CardFace'
 import { TopBar } from './TopBar'
 import '../styles/cards.css'
 const groups = ['银行卡', '证件', '其他'] as const
-function SortableCard({
-  id,
-  disabled,
-  children
-}: {
-  id: string
-  disabled: boolean
-  children: ReactNode
-}) {
-  const { setNodeRef, style, isDragging, attributes, listeners } = useSortableItem(id, disabled)
-  return (
-    <article
-      ref={setNodeRef}
-      {...attributes}
-      role="group"
-      aria-roledescription="可排序卡片"
-      onPointerDown={(event) => {
-        if (event.target instanceof Element && !event.target.closest('button'))
-          listeners?.onPointerDown?.(event)
-      }}
-      onKeyDown={(event) => {
-        if (event.target === event.currentTarget) listeners?.onKeyDown?.(event)
-      }}
-      style={style}
-      className={'wallet-tile pk-sortable' + (isDragging ? ' is-dragging' : '')}
-    >
-      {children}
-    </article>
-  )
-}
 interface Props {
   onFavorite: (id: string) => void
   onReorder: (active: string, over: string) => void
@@ -76,7 +45,7 @@ export function CardsPage({
   toast,
   onCopy
 }: Props) {
-  const sensors = useSortSensors(3)
+  const sensors = useSortSensors()
   const [dragging, setDragging] = useState<string | null>(null)
   const [query, setQuery] = useState('')
   const [dialog, setDialog] = useState<
@@ -395,12 +364,18 @@ export function CardsPage({
                           )
                         }
                         return (
-                          <SortableCard id={i.id} key={i.id} disabled={!!query.trim() || busy}>
+                          <SortableItem
+                            className="wallet-tile"
+                            description="可排序卡片"
+                            id={i.id}
+                            key={i.id}
+                            disabled={!!query.trim() || busy}
+                          >
                             <div className={'wallet-turn' + (back ? ' flipped' : '')}>
                               {side(false)}
                               {hasBack && side(true)}
                             </div>
-                          </SortableCard>
+                          </SortableItem>
                         )
                       })}
                     </div>

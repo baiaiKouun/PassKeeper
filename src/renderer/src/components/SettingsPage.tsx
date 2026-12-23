@@ -1,6 +1,17 @@
 import { useEffect, useId, useState, type FormEvent } from 'react'
 import { Dialog } from 'radix-ui'
-import { Eye, EyeOff, FolderOpen, LayoutGrid, Monitor, Moon, Rows3, Sun, X } from 'lucide-react'
+import {
+  ChevronDown,
+  Eye,
+  EyeOff,
+  FolderOpen,
+  LayoutGrid,
+  Monitor,
+  Moon,
+  Rows3,
+  Sun,
+  X
+} from 'lucide-react'
 import type {
   AppSettings,
   CloseAction,
@@ -375,25 +386,71 @@ interface SwitchCardProps {
   onToggle: () => void
 }
 
-function SwitchCard({ label, checked, disabled, onToggle }: SwitchCardProps) {
-  const id = useId()
+function SettingSwitch({ label, checked, disabled, onToggle }: SwitchCardProps) {
   return (
-    <section className="pk-settings-card pk-settings-card-single" aria-label={label}>
+    <button
+      type="button"
+      className={checked ? 'pk-switch is-on' : 'pk-switch'}
+      role="switch"
+      aria-checked={checked}
+      aria-label={label}
+      disabled={disabled}
+      onClick={onToggle}
+    >
+      <span className="pk-switch-knob" aria-hidden="true" />
+    </button>
+  )
+}
+
+function SwitchCard(props: SwitchCardProps) {
+  return (
+    <section className="pk-settings-card pk-settings-card-single" aria-label={props.label}>
       <div className="pk-setting-row">
-        <span className="pk-setting-label" id={id}>
-          {label}
-        </span>
+        <span className="pk-setting-label">{props.label}</span>
+        <SettingSwitch {...props} />
+      </div>
+    </section>
+  )
+}
+
+function MiniCard({
+  settings,
+  onUpdateSettings
+}: Pick<SettingsPageProps, 'settings' | 'onUpdateSettings'>) {
+  const [expanded, setExpanded] = useState(settings.miniWidget)
+  const id = useId()
+  useEffect(() => setExpanded(settings.miniWidget), [settings.miniWidget])
+  return (
+    <section className="pk-settings-card pk-settings-card-single" aria-label="迷你界面">
+      <div className="pk-setting-row">
         <button
           type="button"
-          className={checked ? 'pk-switch is-on' : 'pk-switch'}
-          role="switch"
-          aria-checked={checked}
-          aria-labelledby={id}
-          disabled={disabled}
-          onClick={onToggle}
+          className="pk-setting-label pk-mini-expand"
+          aria-expanded={expanded}
+          aria-controls={id}
+          onClick={() => setExpanded(!expanded)}
         >
-          <span className="pk-switch-knob" aria-hidden="true" />
+          <ChevronDown size={15} aria-hidden="true" />
+          显示迷你界面
         </button>
+        <SettingSwitch
+          label="显示迷你界面"
+          checked={settings.miniWidget}
+          onToggle={() => void onUpdateSettings({ miniWidget: !settings.miniWidget })}
+        />
+      </div>
+      <div id={id} className="pk-mini-panel" inert={!expanded}>
+        <div>
+          <div className="pk-setting-row pk-setting-row-sub pk-mini-option">
+            <span className="pk-setting-label">隐藏托盘图标</span>
+            <SettingSwitch
+              label="隐藏托盘图标"
+              disabled={!settings.miniWidget}
+              checked={settings.miniWidget && settings.hideTray}
+              onToggle={() => void onUpdateSettings({ hideTray: !settings.hideTray })}
+            />
+          </div>
+        </div>
       </div>
     </section>
   )
@@ -585,11 +642,7 @@ export function SettingsPage({
               ) : null}
             </section>
 
-            <SwitchCard
-              label="显示迷你界面"
-              checked={settings.miniWidget}
-              onToggle={() => void onUpdateSettings({ miniWidget: !settings.miniWidget })}
-            />
+            <MiniCard settings={settings} onUpdateSettings={onUpdateSettings} />
             <AutoStartCard onToast={onToast} />
 
             <section className="pk-settings-card" aria-label="外观与行为">

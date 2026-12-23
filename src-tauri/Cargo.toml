@@ -7,23 +7,29 @@ edition="2021"
 name="PassKeeper"
 path="src/main.rs"
 
+[features]
+custom-protocol = ["tauri/custom-protocol"]
+
 [build-dependencies]
-tauri-build="2"
+tauri-build= { version = "2", features = [] }
 cc="1"
 
 [dependencies]
-tauri={version="2",features=["tray-icon","custom-protocol"]}
-serde_json={version="1",features=["preserve_order"]}
+tokio = { version = "1", features = ["time"] }
+webview2-com = "0.39"
+windows-core = "0.62"
+tauri= {version="2",features= ["tray-icon"] }
+serde_json= {version="1",features= ["preserve_order"] }
 aes-gcm="0.10"
 argon2="0.5"
 base64="0.22"
 zeroize="1"
-uuid={version="1",features=["v4"]}
+uuid= {version="1",features= ["v4"] }
 chrono="0.4"
 winreg="0.55"
 rfd="0.15"
 clipboard-win="5"
-windows-sys={version="0.61",features=["Win32_Security_Cryptography","Win32_Foundation","Win32_Storage_FileSystem"]}
+windows-sys= {version="0.61",features= ["Win32_Security_Cryptography", "Win32_Foundation", "Win32_Storage_FileSystem"] }
 
 [profile.dev]
 debug=0

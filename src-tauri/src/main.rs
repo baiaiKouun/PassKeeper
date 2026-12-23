@@ -16,6 +16,11 @@ use tauri::{
     AppHandle, Emitter, Manager, RunEvent, WebviewUrl, WebviewWindowBuilder, WindowEvent,
 };
 use vault::Vault;
+use webview2_com::Microsoft::Web::WebView2::Win32::{
+    ICoreWebView2_19, COREWEBVIEW2_MEMORY_USAGE_TARGET_LEVEL_LOW,
+    COREWEBVIEW2_MEMORY_USAGE_TARGET_LEVEL_NORMAL,
+};
+use windows_core::Interface;
 use winreg::{enums::*, RegKey};
 static APP: OnceLock<AppHandle> = OnceLock::new();
 static GENERATION: AtomicU64 = AtomicU64::new(0);
@@ -25,7 +30,7 @@ static BOUNDS: Mutex<Option<(tauri::PhysicalPosition<i32>, tauri::PhysicalSize<u
     Mutex::new(None);
 extern "C" {
     fn desktop_init(callback: extern "C" fn(i32), file: *const u16);
-    fn desktop_update(visible: bool, theme: i32);
+    fn desktop_update(visible: bool, theme: i32) -> bool;
     fn desktop_menu();
     fn desktop_close();
     fn desktop_activate(file: *const u16);
@@ -37,11 +42,36 @@ fn sync(settings: &V) {
         Some("light") => 0,
         _ => 2,
     };
-    unsafe { desktop_update(visible, theme) }
+    static TRAY_HIDDEN: AtomicBool = AtomicBool::new(false);
+    let mini_ready = unsafe { desktop_update(visible, theme) };
+    let hidden = mini_ready && settings["hideTray"] == true;
+    if TRAY_HIDDEN.load(SeqCst) != hidden {
+        if let Some(tray) = APP.get().and_then(|app| app.tray_by_id("main")) {
+            if tray.set_visible(!hidden).is_ok() {
+                TRAY_HIDDEN.store(hidden, SeqCst);
+            }
+        }
+    }
+}
+fn set_background_memory(win: &tauri::WebviewWindow, background: bool) {
+    let _ = win.with_webview(move |webview| unsafe {
+        let Ok(core) = webview.controller().CoreWebView2() else {
+            return;
+        };
+        if let Ok(view) = core.cast::<ICoreWebView2_19>() {
+            let target = if background {
+                COREWEBVIEW2_MEMORY_USAGE_TARGET_LEVEL_LOW
+            } else {
+                COREWEBVIEW2_MEMORY_USAGE_TARGET_LEVEL_NORMAL
+            };
+            let _ = view.SetMemoryUsageTargetLevel(target);
+        }
+    });
 }
 fn show(app: &AppHandle, page: &str) {
     GENERATION.fetch_add(1, SeqCst);
     if let Some(win) = app.get_webview_window("main") {
+        set_background_memory(&win, false);
         if !page.is_empty() {
             let _ = win.emit("navigate", page);
         }
@@ -64,10 +94,13 @@ fn show(app: &AppHandle, page: &str) {
         .center()
         .incognito(true)
         .general_autofill_enabled(false)
-        .devtools(false)
+        .devtools(cfg!(dev))
         .disable_drag_drop_handler()
         .on_new_window(|_, _| tauri::webview::NewWindowResponse::Deny)
         .on_navigation(|url| {
+            if cfg!(dev) {
+                return url.origin().ascii_serialization() == "http://127.0.0.1:1420";
+            }
             matches!(url.host_str(), Some("tauri.localhost"))
                 && matches!(url.scheme(), "http" | "https" | "tauri")
         });
@@ -125,11 +158,17 @@ fn hide(app: &AppHandle) {
     if let (Ok(pos), Ok(size)) = (win.outer_position(), win.inner_size()) {
         *BOUNDS.lock().unwrap() = Some((pos, size, win.is_maximized().unwrap_or(false)));
     }
-    let _ = win.hide();
+    if win.hide().is_err() {
+        return;
+    }
+    set_background_memory(&win, true);
     let id = GENERATION.fetch_add(1, SeqCst) + 1;
     let handle = app.clone();
-    std::thread::spawn(move || {
-        std::thread::sleep(Duration::from_secs(60));
+    tauri::async_runtime::spawn(async move {
+        tokio::time::sleep(Duration::from_secs(15)).await;
+        if GENERATION.load(SeqCst) != id {
+            return;
+        }
         let app = handle.clone();
         let _ = handle.run_on_main_thread(move || {
             if GENERATION.load(SeqCst) != id || MODAL.load(SeqCst) || ASK.load(SeqCst) {
@@ -176,7 +215,11 @@ fn startup(enabled: Option<bool>) -> Result<bool> {
             },
         )
         .map_err(|_| "STARTUP_FAILED")?;
-    let name = "PassKeeper";
+    let name = if cfg!(dev) {
+        "PassKeeper.Dev"
+    } else {
+        "PassKeeper"
+    };
     let exe = std::env::current_exe().map_err(|_| "STARTUP_FAILED")?;
     let cmd = format!("\"{}\" --passkeeper-background", exe.display());
     if let Some(on) = enabled {
@@ -251,11 +294,14 @@ async fn request(window: tauri::WebviewWindow, op: String, args: V) -> V {
     .unwrap_or(V::Null)
 }
 fn main() {
-    let anchor = std::env::var_os("PASSKEEPER_TAURI_DATA")
-        .map(PathBuf::from)
-        .unwrap_or_else(|| {
-            PathBuf::from(std::env::var_os("LOCALAPPDATA").unwrap()).join("PassKeeper-Tauri")
-        });
+    let local = PathBuf::from(std::env::var_os("LOCALAPPDATA").unwrap());
+    let anchor = if cfg!(dev) {
+        local.join("PassKeeper-Dev")
+    } else {
+        std::env::var_os("PASSKEEPER_TAURI_DATA")
+            .map(PathBuf::from)
+            .unwrap_or_else(|| local.join("PassKeeper-Tauri"))
+    };
     let path = anchor
         .join("mini.ini")
         .to_string_lossy()
@@ -304,8 +350,7 @@ fn main() {
         .setup(move |app| {
             let _ = APP.set(app.handle().clone());
             unsafe { desktop_init(action, path.as_ptr()) };
-            sync(&settings);
-            TrayIconBuilder::new()
+            TrayIconBuilder::with_id("main")
                 .icon(app.default_window_icon().unwrap().clone())
                 .tooltip("PassKeeper")
                 .show_menu_on_left_click(false)
@@ -325,6 +370,7 @@ fn main() {
                     }
                 })
                 .build(app)?;
+            sync(&settings);
             if !std::env::args().any(|a| a == "--passkeeper-background") {
                 show(app.handle(), "")
             }
