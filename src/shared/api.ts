@@ -24,9 +24,8 @@ export interface PasskeeperApi {
   updateItem: (id: string, input: VaultItemInput) => Promise<ItemsResult>
   removeItem: (id: string) => Promise<ItemsResult>
   setFavorite: (id: string, favorite: boolean) => Promise<ItemsResult>
-  reorderItems: (orderedIds: string[]) => Promise<ItemsResult>
   copyCardField: (id: string, field: 'username' | 'expiry' | 'cvv') => Promise<OpResult>
-  copyPassword: (id: string) => Promise<OpResult>
+  copyPassword: (id: string) => Promise<OpResult & { copyCount?: number; countSaved?: boolean }>
 
   updateSettings: (patch: Partial<AppSettings>) => Promise<SettingsResult>
   getAutoStart: () => Promise<boolean>

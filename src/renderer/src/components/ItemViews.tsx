@@ -1,6 +1,4 @@
-import { useState } from 'react'
-import { DropdownMenu } from 'radix-ui'
-import { Ellipsis, Eye, EyeOff, Heart, Pencil, Trash2 } from 'lucide-react'
+import { Eye, EyeOff, Heart, Pencil, Trash2 } from 'lucide-react'
 import type { PasswordItem } from '../types'
 import { IconTile } from './IconTile'
 import { SecretDisplay } from './SecretDisplay'
@@ -55,35 +53,33 @@ function EyeButton({
   )
 }
 
-function MoreButton({
+function ItemActions({
   item,
   onEdit,
   onDelete,
-  onOpenChange
-}: Pick<ItemViewProps, 'item' | 'onEdit' | 'onDelete'> & {
-  onOpenChange: (open: boolean) => void
-}) {
+  onReveal,
+  revealed
+}: Pick<ItemViewProps, 'item' | 'onEdit' | 'onDelete' | 'onReveal' | 'revealed'>) {
   return (
-    <DropdownMenu.Root modal={false} onOpenChange={onOpenChange}>
-      <DropdownMenu.Trigger asChild>
-        <button type="button" className="pk-action-btn" aria-label="更多操作">
-          <Ellipsis size={18} strokeWidth={1.8} />
-        </button>
-      </DropdownMenu.Trigger>
-      <DropdownMenu.Portal>
-        <DropdownMenu.Content className="pk-menu" sideOffset={6} align="end" collisionPadding={8}>
-          <DropdownMenu.Item className="pk-menu-item" onSelect={() => onEdit(item.id)}>
-            <Pencil size={15} strokeWidth={1.8} aria-hidden="true" />
-            编辑
-          </DropdownMenu.Item>
-          <DropdownMenu.Separator className="pk-menu-sep" />
-          <DropdownMenu.Item className="pk-menu-item is-danger" onSelect={() => onDelete(item)}>
-            <Trash2 size={15} strokeWidth={1.8} aria-hidden="true" />
-            删除
-          </DropdownMenu.Item>
-        </DropdownMenu.Content>
-      </DropdownMenu.Portal>
-    </DropdownMenu.Root>
+    <>
+      <EyeButton item={item} revealed={revealed} onReveal={onReveal} />
+      <button
+        type="button"
+        className="pk-action-btn"
+        aria-label="编辑"
+        onClick={() => onEdit(item.id)}
+      >
+        <Pencil size={17} strokeWidth={1.8} />
+      </button>
+      <button
+        type="button"
+        className="pk-action-btn pk-delete"
+        aria-label="删除"
+        onClick={() => onDelete(item)}
+      >
+        <Trash2 size={17} strokeWidth={1.8} />
+      </button>
+    </>
   )
 }
 
@@ -97,10 +93,8 @@ export function PasswordRowView({
   onEdit,
   onDelete
 }: ItemViewProps) {
-  const [menuOpen, setMenuOpen] = useState(false)
-
   return (
-    <div className={`pk-item pk-row ${menuOpen ? 'is-menu-open' : ''}`}>
+    <div className="pk-item pk-row">
       <IconTile symbol={item.symbol} tone={item.tone} icon={item.icon} size="md" />
       <div className="pk-item-text">
         <div className="pk-item-title">{item.title}</div>
@@ -116,8 +110,13 @@ export function PasswordRowView({
       </div>
       <div className="pk-row-actions">
         <HeartButton item={item} onFavorite={onFavorite} />
-        <EyeButton item={item} revealed={revealed} onReveal={onReveal} />
-        <MoreButton item={item} onEdit={onEdit} onDelete={onDelete} onOpenChange={setMenuOpen} />
+        <ItemActions
+          item={item}
+          revealed={revealed}
+          onReveal={onReveal}
+          onEdit={onEdit}
+          onDelete={onDelete}
+        />
       </div>
     </div>
   )
@@ -133,10 +132,8 @@ export function PasswordCardView({
   onEdit,
   onDelete
 }: ItemViewProps) {
-  const [menuOpen, setMenuOpen] = useState(false)
-
   return (
-    <div className={`pk-item pk-card ${menuOpen ? 'is-menu-open' : ''}`}>
+    <div className="pk-item pk-card">
       <div className="pk-card-top">
         <IconTile symbol={item.symbol} tone={item.tone} icon={item.icon} size="lg" />
         <div className="pk-item-text">
@@ -153,8 +150,13 @@ export function PasswordCardView({
           onCopy={() => onCopy(item)}
         />
         <div className="pk-card-actions">
-          <EyeButton item={item} revealed={revealed} onReveal={onReveal} />
-          <MoreButton item={item} onEdit={onEdit} onDelete={onDelete} onOpenChange={setMenuOpen} />
+          <ItemActions
+            item={item}
+            revealed={revealed}
+            onReveal={onReveal}
+            onEdit={onEdit}
+            onDelete={onDelete}
+          />
         </div>
       </div>
     </div>

@@ -531,31 +531,8 @@ input:focus-visible {
   align-items: stretch;
 }
 
-.pk-sortable {
-  position: relative;
-  min-width: 0;
-}
-
-.pk-sortable[aria-disabled='false'] {
-  touch-action: none;
-}
-.pk-section.is-sorting,
-.pk-section.is-sorting * {
-  cursor: grabbing;
-}
-.pk-section.is-sorting .pk-sortable {
-  will-change: transform;
-}
-
-.pk-sortable.is-card {
-  display: flex;
-}
-
-.pk-sortable.is-dragging .pk-item {
-  opacity: 0.18;
-}
-
 .pk-item {
+  min-width: 0;
   position: relative;
   background: var(--surface);
   border: 1px solid var(--border);
@@ -576,8 +553,7 @@ input:focus-visible {
   border-radius: 16px;
 }
 
-.pk-row:hover,
-.pk-row.is-menu-open {
+.pk-row:hover {
   background: var(--surface-hover);
   border-color: var(--border-strong);
   box-shadow: var(--shadow-hover);
@@ -592,8 +568,7 @@ input:focus-visible {
   border-radius: 18px;
 }
 
-.pk-card:hover,
-.pk-card.is-menu-open {
+.pk-card:hover {
   background: var(--surface-hover);
   border-color: var(--border-strong);
   box-shadow: var(--shadow-hover);
@@ -813,20 +788,6 @@ input:focus-visible {
 .pk-tile-plum {
   color: #fffdf8;
   background: #9b84a0;
-}
-
-.pk-drag-overlay {
-  pointer-events: none;
-  will-change: transform;
-}
-
-.pk-drag-overlay .pk-item {
-  overflow: hidden;
-  background: var(--surface-hover);
-  border-color: #d5cbb9;
-  box-shadow:
-    0 22px 44px rgba(62, 51, 34, 0.17),
-    0 3px 8px rgba(62, 51, 34, 0.07);
 }
 
 .pk-empty {
@@ -1427,19 +1388,9 @@ input[type='password']:has(+ .pk-input-eye)::-ms-reveal {
   color: var(--accent);
 }
 
-.pk-menu-item.is-danger {
+.pk-action-btn.pk-delete:hover {
   color: var(--danger);
-}
-
-.pk-menu-item.is-danger[data-highlighted] {
   background: color-mix(in srgb, var(--danger) 10%, transparent);
-  color: var(--danger);
-}
-
-.pk-menu-sep {
-  height: 1px;
-  margin: 4px 6px;
-  background: var(--border);
 }
 
 @keyframes menu-in {
@@ -2026,13 +1977,6 @@ input[type='password']:has(+ .pk-input-eye)::-ms-reveal {
 
 :root[data-theme='dark'] .pk-heart.is-on:hover {
   background: rgba(224, 113, 98, 0.14);
-}
-
-:root[data-theme='dark'] .pk-drag-overlay .pk-item {
-  border-color: #566156;
-  box-shadow:
-    0 22px 44px rgba(0, 0, 0, 0.5),
-    0 3px 8px rgba(0, 0, 0, 0.25);
 }
 
 :root[data-theme='dark'] .pk-empty {

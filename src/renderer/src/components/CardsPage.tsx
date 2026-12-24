@@ -1,8 +1,4 @@
 import { useState, useEffect, useMemo, useRef } from 'react'
-import { DndContext, DragOverlay, closestCenter } from '@dnd-kit/core'
-import { SortableContext, rectSortingStrategy } from '@dnd-kit/sortable'
-import { SortableItem } from './SortableItem'
-import { useSortSensors } from './SortableSection'
 import { HeartButton } from './ItemViews'
 import { Tooltip } from './Tooltip'
 import { Dialog } from 'radix-ui'
@@ -21,7 +17,6 @@ import '../styles/cards.css'
 const groups = ['银行卡', '证件', '其他'] as const
 interface Props {
   onFavorite: (id: string) => void
-  onReorder: (active: string, over: string) => void
   onModalChange: (open: boolean) => void
   onCopy: (item: VaultItemSummary) => void
   items: VaultItemSummary[]
@@ -36,17 +31,7 @@ function displaySecret(field: Field, value: string) {
   }
   return value
 }
-export function CardsPage({
-  onFavorite,
-  onReorder,
-  onModalChange,
-  items,
-  onItems,
-  toast,
-  onCopy
-}: Props) {
-  const sensors = useSortSensors()
-  const [dragging, setDragging] = useState<string | null>(null)
+export function CardsPage({ onFavorite, onModalChange, items, onItems, toast, onCopy }: Props) {
   const [query, setQuery] = useState('')
   const [dialog, setDialog] = useState<
     { mode: 'form'; item: VaultItemFull | null } | { mode: 'delete'; item: VaultItemSummary } | null
@@ -136,7 +121,11 @@ export function CardsPage({
     const shown = !!value
     async function copy() {
       if (!shown) return
-      if (field === 'password') return onCopy(i)
+      if (field === 'password') {
+        setRequest(null)
+        setPlain('')
+        return onCopy(i)
+      }
       try {
         const result = await window.passkeeper.copyCardField(i.id, field)
         toast(result.ok ? '已复制' : '复制失败')
@@ -279,7 +268,6 @@ export function CardsPage({
         <div className="pk-scroll wallet-shelves">
           {groups.map((name) => {
             const cards = grouped[name]
-            const moving = dragging ? cards.find((card) => card.id === dragging) : undefined
             if (query.trim() && !cards.length) return null
             return (
               <section key={name} className="wallet-shelf" aria-label={name}>
@@ -288,118 +276,77 @@ export function CardsPage({
                   <span>{cards.length}</span>
                   <div />
                 </header>
-                <DndContext
-                  sensors={sensors}
-                  collisionDetection={closestCenter}
-                  onDragStart={({ active }) => {
-                    clearSecrets()
-                    setDragging(String(active.id))
-                  }}
-                  onDragCancel={() => setDragging(null)}
-                  onDragEnd={({ active, over }) => {
-                    setDragging(null)
-                    if (over && active.id !== over.id) onReorder(String(active.id), String(over.id))
-                  }}
-                >
-                  <SortableContext items={cards} strategy={rectSortingStrategy}>
-                    <div className="wallet-grid">
-                      {cards.map((i) => {
-                        const card = i.card!
-                        const hasCode = bank(card.kind) && card.hasCvv
-                        const hasPassword = card.kind !== '居民身份证' && i.hasPassword
-                        const hasBack = card.hasExpiry || hasCode || hasPassword
-                        const back = hasBack && flipped === i.id
-                        function side(reverse: boolean) {
-                          return (
-                            <div
-                              className={reverse ? 'wallet-side reverse' : 'wallet-side'}
-                              inert={reverse !== back}
-                            >
-                              <CardFace
-                                card={card}
-                                title={i.title}
-                                numberText={i.username}
-                                back={reverse}
-                              >
-                                {hasBack && (
-                                  <button
-                                    className="wallet-flip"
-                                    aria-label={reverse ? '翻回正面' : '查看背面'}
-                                    onClick={() => {
-                                      clearSecrets()
-                                      if (!reverse) flip(i.id)
-                                    }}
-                                  >
-                                    <FlipHorizontal2 />
-                                  </button>
-                                )}
-                                {!reverse && (
-                                  <div className="wallet-actions">
-                                    <HeartButton item={i} onFavorite={onFavorite} />
-                                    <button aria-label="编辑卡片" onClick={() => open(i, 'form')}>
-                                      <Pencil />
-                                    </button>
-                                    <button aria-label="删除卡片" onClick={() => open(i, 'delete')}>
-                                      <Trash2 />
-                                    </button>
-                                  </div>
-                                )}
-                                <div className="wallet-secrets">
-                                  {reverse ? (
-                                    <>
-                                      {secret(i, 'expiry', '有效期', card.hasExpiry)}
-                                      {secret(i, 'cvv', '安全码', hasCode)}
-                                      {secret(i, 'password', '密码', hasPassword)}
-                                    </>
-                                  ) : (
-                                    secret(
-                                      i,
-                                      'username',
-                                      category(card.kind) === '证件' ? '证件号码' : '卡号'
-                                    )
-                                  )}
-                                </div>
-                              </CardFace>
-                            </div>
-                          )
-                        }
-                        return (
-                          <SortableItem
-                            className="wallet-tile"
-                            description="可排序卡片"
-                            id={i.id}
-                            key={i.id}
-                            disabled={!!query.trim() || busy}
+                <div className="wallet-grid">
+                  {cards.map((i) => {
+                    const card = i.card!
+                    const hasCode = bank(card.kind) && card.hasCvv
+                    const hasPassword = card.kind !== '居民身份证' && i.hasPassword
+                    const hasBack = card.hasExpiry || hasCode || hasPassword
+                    const back = hasBack && flipped === i.id
+                    function side(reverse: boolean) {
+                      return (
+                        <div
+                          className={reverse ? 'wallet-side reverse' : 'wallet-side'}
+                          inert={reverse !== back}
+                        >
+                          <CardFace
+                            card={card}
+                            title={i.title}
+                            numberText={i.username}
+                            back={reverse}
                           >
-                            <div className={'wallet-turn' + (back ? ' flipped' : '')}>
-                              {side(false)}
-                              {hasBack && side(true)}
+                            {hasBack && (
+                              <button
+                                className="wallet-flip"
+                                aria-label={reverse ? '翻回正面' : '查看背面'}
+                                onClick={() => {
+                                  clearSecrets()
+                                  if (!reverse) flip(i.id)
+                                }}
+                              >
+                                <FlipHorizontal2 />
+                              </button>
+                            )}
+                            {!reverse && (
+                              <div className="wallet-actions">
+                                <HeartButton item={i} onFavorite={onFavorite} />
+                                <button aria-label="编辑卡片" onClick={() => open(i, 'form')}>
+                                  <Pencil />
+                                </button>
+                                <button aria-label="删除卡片" onClick={() => open(i, 'delete')}>
+                                  <Trash2 />
+                                </button>
+                              </div>
+                            )}
+                            <div className="wallet-secrets">
+                              {reverse ? (
+                                <>
+                                  {secret(i, 'expiry', '有效期', card.hasExpiry)}
+                                  {secret(i, 'cvv', '安全码', hasCode)}
+                                  {secret(i, 'password', '密码', hasPassword)}
+                                </>
+                              ) : (
+                                secret(
+                                  i,
+                                  'username',
+                                  category(card.kind) === '证件' ? '证件号码' : '卡号'
+                                )
+                              )}
                             </div>
-                          </SortableItem>
-                        )
-                      })}
-                    </div>
-                  </SortableContext>
-                  <DragOverlay
-                    className="wallet-drag-overlay"
-                    dropAnimation={null}
-                    adjustScale={false}
-                  >
-                    {moving?.card ? (
-                      <CardFace
-                        card={moving.card}
-                        title={moving.title}
-                        numberText={moving.username}
-                      >
-                        <div className="wallet-secrets">
-                          <div className={moving.username.length > 19 ? 'long-number' : undefined}>
-                            <span className="wallet-value">{moving.username}</span>
-                          </div>
+                          </CardFace>
                         </div>
-                      </CardFace>
-                    ) : null}
-                  </DragOverlay>
-                </DndContext>
+                      )
+                    }
+                    return (
+                      <div className="wallet-tile" key={i.id}>
+                        <div className={'wallet-turn' + (back ? ' flipped' : '')}>
+                          {side(false)}
+                          {hasBack && side(true)}
+                        </div>
+                      </div>
+                    )
+                  })}
+                </div>
               </section>
             )
           })}

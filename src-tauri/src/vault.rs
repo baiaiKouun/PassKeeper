@@ -2,7 +2,6 @@ use crate::crypto::{Protection, Result};
 use serde_json::{json, Value as V};
 use std::os::windows::ffi::OsStrExt;
 use std::{
-    collections::HashMap,
     fs,
     io::Write,
     path::{Path, PathBuf},
@@ -86,6 +85,9 @@ fn grouped(v: &str, kind: &str) -> String {
 }
 fn summary(i: &V) -> V {
     let mut v = json!({"id":i["id"],"title":i["title"],"username":i["username"],"favorite":i["favorite"],"hasPassword":!text(&i["password"]).is_empty()});
+    if i["copyCount"].is_u64() {
+        v["copyCount"] = i["copyCount"].clone();
+    }
     if i["icon"].is_string() {
         v["icon"] = i["icon"].clone()
     }
@@ -167,7 +169,8 @@ impl Vault {
             anchor.clone()
         };
         let mut settings=read(&dir.join("settings.json")).ok().filter(V::is_object).unwrap_or(json!({"themeMode":"system","viewMode":"rows","closeAction":"ask","miniWidget":false}));
-        settings["hideTray"] = json!(settings["miniWidget"] == true && settings["hideTray"] == true);
+        settings["hideTray"] =
+            json!(settings["miniWidget"] == true && settings["hideTray"] == true);
         Ok(Self {
             anchor,
             dir,
@@ -306,7 +309,8 @@ impl Vault {
         match op {
             "get" => return Ok(json!({"ok":true,"item":self.items[index()?]})),
             "copy" => {
-                let i = &self.items[index()?];
+                let pos = index()?;
+                let i = &self.items[pos];
                 let field = text(&args[1]);
                 let val = match field {
                     "password" => &i[field],
@@ -319,6 +323,15 @@ impl Vault {
                     .filter(|s| !s.is_empty())
                     .ok_or("INVALID_INPUT")?;
                 clipboard_win::set_clipboard_string(value).map_err(|_| "COPY_FAILED")?;
+                if field == "password" && !i["card"].is_object() {
+                    let count = i["copyCount"].as_u64().unwrap_or(0).saturating_add(1);
+                    self.items[pos]["copyCount"] = json!(count);
+                    let saved = p
+                        .write(&self.items)
+                        .and_then(|data| save(&file, &data))
+                        .is_ok();
+                    return Ok(json!({"ok":true,"copyCount":count,"countSaved":saved}));
+                }
                 return Ok(json!({"ok":true}));
             }
             "set" | "change" | "disable" => {
@@ -397,20 +410,6 @@ impl Vault {
                         .unwrap_or(next.len())
                 };
                 next.insert(pos, item)
-            }
-            "order" => {
-                let ids = args[0].as_array().ok_or("INVALID_IDS")?;
-                if ids.len() != next.len() {
-                    return Err("INVALID_IDS");
-                }
-                let mut map: HashMap<_, _> = next
-                    .into_iter()
-                    .map(|i| (text(&i["id"]).to_owned(), i))
-                    .collect();
-                next = ids
-                    .iter()
-                    .map(|id| map.remove(text(id)).ok_or("INVALID_IDS"))
-                    .collect::<Result<_>>()?;
             }
             _ => return Err("INVALID_INPUT"),
         }

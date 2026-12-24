@@ -1,6 +1,6 @@
 {
   "name": "passkeeper",
-  "version": "2.0.0",
+  "version": "2.0.1",
   "private": true,
   "description": "PassKeeper - locally encrypted, offline Windows password manager",
   "author": "PassKeeper Contributors",
@@ -15,9 +15,6 @@
     "@tauri-apps/api": "^2.0.0"
   },
   "devDependencies": {
-    "@dnd-kit/core": "^6.3.1",
-    "@dnd-kit/sortable": "^10.0.0",
-    "@dnd-kit/utilities": "^3.2.2",
     "@tauri-apps/cli": "^2.13.1",
     "@types/node": "^24.0.0",
     "@types/react": "^19.3.4",

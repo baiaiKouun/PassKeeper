@@ -36,7 +36,6 @@ window.passkeeper = {
   updateItem: (id, x) => call('update', [id, VaultItemEditableSchema.parse(x)]),
   removeItem: (id) => call('remove', [id]),
   setFavorite: (id, value) => call('favorite', [id, value]),
-  reorderItems: (ids) => call('order', [ids]),
   copyCardField: (id, field) => call('copy', [id, field]),
   copyPassword: (id) => call('copy', [id, 'password']),
   updateSettings: (patch) => call('settings', [AppSettingsPatchSchema.parse(patch)]),

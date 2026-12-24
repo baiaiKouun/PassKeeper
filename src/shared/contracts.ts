@@ -72,6 +72,7 @@ export const VaultItemSchema = z.object({
   url: z.string().max(400),
   notes: z.string().max(2000),
   favorite: z.boolean(),
+  copyCount: z.number().int().nonnegative().optional(),
   icon: z
     .string()
     .max(MAX_ICON_DATA_URL_CHARS)
@@ -97,6 +98,7 @@ export interface VaultItemSummary {
   card?: Pick<CardInfo, 'kind' | 'issuer' | 'finish'> & { hasExpiry: boolean; hasCvv: boolean }
   hasPassword: boolean
   favorite: boolean
+  copyCount?: number
   icon?: string
 }
 
@@ -128,6 +130,7 @@ export function toItemSummary(item: VaultItemFull): VaultItemSummary {
     title: item.title,
     username: item.card ? cardNumberText(item.username, item.card.kind, true) : item.username,
     hasPassword: item.password.length > 0,
+    copyCount: item.copyCount,
     favorite: item.favorite
   }
   if (item.card)
@@ -234,5 +237,3 @@ export interface ModeChangeResult extends OpResult {
 export type EffectiveTheme = 'light' | 'dark'
 
 export type NavigateTarget = 'vault' | 'cards' | 'settings'
-
-export const REORDER_ITEM_IDS_MAX = 5000

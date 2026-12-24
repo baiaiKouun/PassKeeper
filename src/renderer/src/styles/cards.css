@@ -40,21 +40,6 @@
   max-width: 348px;
   text-align: left;
 }
-.wallet-tile.is-dragging {
-  opacity: 0.18;
-}
-.wallet-drag-overlay {
-  pointer-events: none;
-  will-change: transform;
-  cursor: grabbing;
-}
-.wallet-drag-overlay .wallet-face {
-  box-shadow: 0 12px 26px #16262132;
-}
-.wallet-shelf:has(.is-dragging),
-.wallet-shelf:has(.is-dragging) * {
-  cursor: grabbing;
-}
 .wallet-face {
   position: relative;
   container-type: inline-size;
@@ -434,10 +419,6 @@
   flex: 1;
 }
 
-.wallet-tile.is-dragging .wallet-actions {
-  pointer-events: none;
-  opacity: 0;
-}
 :root .wallet-actions .pk-heart {
   color: inherit;
   background: transparent;

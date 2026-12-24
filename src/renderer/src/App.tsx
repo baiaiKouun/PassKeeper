@@ -8,7 +8,6 @@ import {
   useRef,
   useState
 } from 'react'
-import { arrayMove } from '@dnd-kit/sortable'
 import { Plus, SearchX } from 'lucide-react'
 import { DEFAULT_SETTINGS } from '../../shared/contracts'
 import type {
@@ -29,7 +28,7 @@ import { ClosePromptDialog } from './components/ClosePromptDialog'
 import { ConfirmDialog } from './components/ConfirmDialog'
 import { ErrorScreen, LoadingScreen, UnlockScreen } from './components/BootScreens'
 import { Sidebar } from './components/Sidebar'
-import { SortableSection } from './components/SortableSection'
+import { PasswordRowView, PasswordCardView } from './components/ItemViews'
 import { Toast } from './components/Toast'
 import { TooltipPrimitive } from './components/Tooltip'
 import { TopBar } from './components/TopBar'
@@ -113,6 +112,7 @@ export default function App() {
       document.documentElement.classList.toggle('pk-hidden', document.hidden)
       if (!document.hidden) return
       hideRevealed()
+      setSessionCounts(null)
       if (toastTimer.current !== null) window.clearTimeout(toastTimer.current)
       setToast(null)
     }
@@ -309,6 +309,10 @@ export default function App() {
     [hideRevealed]
   )
 
+  const [sessionCounts, setSessionCounts] = useState<Map<string, number> | null>(null)
+  useEffect(() => {
+    if (activeView !== 'vault') setSessionCounts(null)
+  }, [activeView])
   const cardItems = useMemo(
     () => (activeView === 'cards' ? items.filter((item) => item.card) : []),
     [activeView, items]
@@ -319,26 +323,30 @@ export default function App() {
         ? []
         : items
             .filter((item) => !item.card)
+            .sort(
+              (a, b) =>
+                Number(b.favorite) - Number(a.favorite) ||
+                (sessionCounts?.get(b.id) ?? b.copyCount ?? 0) -
+                  (sessionCounts?.get(a.id) ?? a.copyCount ?? 0)
+            )
             .map((item) => ({
               ...item,
               symbol: makeSymbol(item.title),
               tone: makeTone(item.title)
             })),
-    [activeView, items]
+    [activeView, items, sessionCounts]
   )
 
   const normalizedQuery = query.trim().toLocaleLowerCase()
   const visibleItems = useMemo(
     () =>
       normalizedQuery
-        ? displayItems.filter((item) =>
-            [item.title, item.username].join(' ').toLocaleLowerCase().includes(normalizedQuery)
-          )
+        ? displayItems.filter((item) => item.title.toLocaleLowerCase().includes(normalizedQuery))
         : displayItems,
     [displayItems, normalizedQuery]
   )
   const hasVisible = visibleItems.length > 0
-  const dragDisabled = normalizedQuery.length > 0
+  const ItemView = settings.viewMode === 'cards' ? PasswordCardView : PasswordRowView
 
   const handleViewChange = (next: ViewMode) => {
     if (next === settings.viewMode) return
@@ -383,18 +391,30 @@ export default function App() {
   )
 
   const handleCopy = useCallback(
-    (item: Pick<VaultItemSummary, 'id'>) => {
+    (item: VaultItemSummary) => {
+      if (revealedRef.current?.id === item.id) hideRevealed()
+      if (!item.card)
+        setSessionCounts((prev) =>
+          prev?.has(item.id) ? prev : new Map(prev).set(item.id, item.copyCount ?? 0)
+        )
       void (async () => {
         try {
           const result = await window.passkeeper.copyPassword(item.id)
           if (!result.ok) throw new Error('copy failed')
-          showToast('已复制')
+          const count = result.copyCount
+          if (count !== undefined)
+            setItems((current) =>
+              current.map((i) =>
+                i.id === item.id && count > (i.copyCount ?? 0) ? { ...i, copyCount: count } : i
+              )
+            )
+          showToast(result.countSaved === false ? '已复制，次数暂未保存' : '已复制')
         } catch {
           showToast('复制失败')
         }
       })()
     },
-    [showToast]
+    [hideRevealed, showToast]
   )
 
   const handleFavorite = useCallback(
@@ -411,33 +431,6 @@ export default function App() {
           }
         } catch {
           showToast('收藏失败')
-        }
-      })()
-    },
-    [items, showToast]
-  )
-
-  const handleReorder = useCallback(
-    (activeId: string, overId: string) => {
-      const previous = items
-      const oldIndex = items.findIndex((item) => item.id === activeId)
-      const newIndex = items.findIndex((item) => item.id === overId)
-      if (oldIndex < 0 || newIndex < 0 || oldIndex === newIndex) return
-      const reordered = arrayMove(items, oldIndex, newIndex)
-      const orderedIds = reordered.map((item) => item.id)
-      setItems(reordered)
-      void (async () => {
-        try {
-          const result = await window.passkeeper.reorderItems(orderedIds)
-          if (result.ok && result.items) {
-            setItems(result.items)
-          } else {
-            setItems(previous)
-            showToast('保存失败')
-          }
-        } catch {
-          setItems(previous)
-          showToast('保存失败')
         }
       })()
     },
@@ -580,7 +573,6 @@ export default function App() {
             {' '}
             <CardsPage
               onFavorite={handleFavorite}
-              onReorder={handleReorder}
               onModalChange={setCardModalOpen}
               onCopy={handleCopy}
               items={cardItems}
@@ -622,20 +614,23 @@ export default function App() {
 
               <div className="pk-scroll">
                 {hasVisible ? (
-                  <SortableSection
-                    onDragStart={hideRevealed}
-                    items={visibleItems}
-                    view={settings.viewMode}
-                    revealedId={revealed?.id ?? null}
-                    revealedPlain={revealed?.password ?? null}
-                    dragDisabled={dragDisabled}
-                    onReveal={handleReveal}
-                    onCopy={handleCopy}
-                    onFavorite={handleFavorite}
-                    onEdit={handleEdit}
-                    onDelete={handleDeleteRequest}
-                    onReorder={handleReorder}
-                  />
+                  <section className="pk-section" aria-label="密码列表">
+                    <div className={settings.viewMode === 'cards' ? 'pk-grid' : 'pk-stack'}>
+                      {visibleItems.map((item) => (
+                        <ItemView
+                          key={item.id}
+                          item={item}
+                          revealed={revealed?.id === item.id}
+                          plaintext={revealed?.id === item.id ? revealed.password : null}
+                          onReveal={handleReveal}
+                          onCopy={handleCopy}
+                          onFavorite={handleFavorite}
+                          onEdit={handleEdit}
+                          onDelete={handleDeleteRequest}
+                        />
+                      ))}
+                    </div>
+                  </section>
                 ) : normalizedQuery ? (
                   <div className="pk-empty">
                     <div className="pk-empty-icon">
