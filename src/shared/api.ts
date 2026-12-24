@@ -8,13 +8,12 @@ import type {
   OpResult,
   SelectFolderResult,
   SettingsResult,
-  UnlockResult,
   VaultItemInput
 } from './contracts'
 
 export interface PasskeeperApi {
   bootstrap: () => Promise<BootstrapResult>
-  unlock: (password: string) => Promise<UnlockResult>
+  unlock: (password: string) => Promise<ItemsResult>
   setMasterPassword: (password: string) => Promise<ModeChangeResult>
   disablePassword: (currentPassword: string) => Promise<ModeChangeResult>
   changePassword: (currentPassword: string, nextPassword: string) => Promise<ModeChangeResult>

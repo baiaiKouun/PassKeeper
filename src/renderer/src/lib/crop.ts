@@ -1,5 +1,5 @@
 import type { Area } from 'react-easy-crop'
-import { iconByteLength, isValidIconDataUrl } from '../../../shared/contracts'
+import { isValidIconDataUrl } from '../../../shared/contracts'
 
 function loadImage(src: string): Promise<HTMLImageElement> {
   return new Promise((resolve, reject) => {
@@ -29,9 +29,7 @@ export async function cropToIconDataUrl(imageSrc: string, area: Area, size = 128
     if (!dataUrl.startsWith('data:image/webp;base64,')) {
       dataUrl = canvas.toDataURL('image/png')
     }
-    if (isValidIconDataUrl(dataUrl) || iconByteLength(dataUrl) <= 64 * 1024) {
-      if (isValidIconDataUrl(dataUrl)) return dataUrl
-    }
+    if (isValidIconDataUrl(dataUrl)) return dataUrl
   }
   throw new Error('icon-too-large')
 }

@@ -331,7 +331,7 @@
 :root .wallet-secrets .wallet-value,
 :root .wallet-secrets .pk-secret-plain[data-field='username'],
 :root .wallet-secrets .pk-secret-plain[data-field='password'] {
-  flex: 1;
+  flex: 0 1 auto;
   text-align: left;
   white-space: break-spaces;
   overflow-wrap: anywhere;

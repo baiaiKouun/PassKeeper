@@ -1,5 +1,6 @@
 #![windows_subsystem = "windows"]
 mod crypto;
+mod migration;
 mod vault;
 use crypto::Result;
 use serde_json::{json, Value as V};
@@ -295,13 +296,15 @@ async fn request(window: tauri::WebviewWindow, op: String, args: V) -> V {
 }
 fn main() {
     let local = PathBuf::from(std::env::var_os("LOCALAPPDATA").unwrap());
-    let anchor = if cfg!(dev) {
-        local.join("PassKeeper-Dev")
+    let custom = if cfg!(dev) {
+        Some(local.join("PassKeeper-Dev"))
     } else {
-        std::env::var_os("PASSKEEPER_TAURI_DATA")
+        std::env::var_os("PASSKEEPER_DATA")
+            .or_else(|| std::env::var_os("PASSKEEPER_TAURI_DATA"))
             .map(PathBuf::from)
-            .unwrap_or_else(|| local.join("PassKeeper-Tauri"))
     };
+    let use_default = custom.is_none();
+    let anchor = custom.unwrap_or_else(|| local.join("PassKeeper"));
     let path = anchor
         .join("mini.ini")
         .to_string_lossy()
@@ -333,6 +336,15 @@ fn main() {
             return;
         }
     };
+    if use_default {
+        if let Err(message) = migration::migrate(&local, &anchor) {
+            rfd::MessageDialog::new()
+                .set_title("PassKeeper")
+                .set_description(message)
+                .show();
+            return;
+        }
+    }
     let vault = match Vault::new(anchor.clone()) {
         Ok(v) => v,
         Err(_) => {
