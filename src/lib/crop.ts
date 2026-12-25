@@ -1,5 +1,5 @@
 import type { Area } from 'react-easy-crop'
-import { isValidIconDataUrl } from '../../../shared/contracts'
+import { isValidIconDataUrl } from '../shared/contracts'
 
 function loadImage(src: string): Promise<HTMLImageElement> {
   return new Promise((resolve, reject) => {

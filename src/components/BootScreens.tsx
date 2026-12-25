@@ -1,6 +1,7 @@
+import { PasswordInput } from './PasswordInput'
 import { useEffect, useRef, useState, type FormEvent } from 'react'
-import { Eye, EyeOff, FolderOpen, RefreshCw, ShieldAlert, TriangleAlert } from 'lucide-react'
-import type { VaultErrorCode } from '../../../shared/contracts'
+import { FolderOpen, RefreshCw, ShieldAlert, TriangleAlert } from 'lucide-react'
+import type { VaultErrorCode } from '../shared/contracts'
 import { BrandMark } from './BrandMark'
 
 export function LoadingScreen() {
@@ -22,7 +23,6 @@ interface UnlockScreenProps {
 
 export function UnlockScreen({ onUnlock }: UnlockScreenProps) {
   const [password, setPassword] = useState('')
-  const [showPassword, setShowPassword] = useState(false)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const inputRef = useRef<HTMLInputElement>(null)
@@ -64,32 +64,17 @@ export function UnlockScreen({ onUnlock }: UnlockScreenProps) {
         <h1 className="pk-boot-title">PassKeeper</h1>
 
         <div className="pk-password-wrap pk-unlock-input">
-          <input
+          <PasswordInput
+            toggleTabIndex={-1}
             ref={inputRef}
             className="pk-input pk-input-password"
-            type={showPassword ? 'text' : 'password'}
             value={password}
             onChange={(event) => setPassword(event.target.value)}
             placeholder="登录密码"
             aria-label="登录密码"
             autoComplete="current-password"
-            spellCheck={false}
             disabled={busy}
           />
-          <button
-            type="button"
-            className="pk-input-eye"
-            aria-label={showPassword ? '隐藏密码' : '显示密码'}
-            aria-pressed={showPassword}
-            tabIndex={-1}
-            onClick={() => setShowPassword((value) => !value)}
-          >
-            {showPassword ? (
-              <EyeOff size={17} strokeWidth={1.8} />
-            ) : (
-              <Eye size={17} strokeWidth={1.8} />
-            )}
-          </button>
         </div>
 
         {error ? (

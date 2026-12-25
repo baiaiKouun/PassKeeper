@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react'
 import { CreditCard, IdCard, Landmark, ContactRound } from 'lucide-react'
-import type { CardInfo } from '../../../shared/contracts'
+import type { CardInfo } from '../shared/contracts'
 export const banks: Record<string, string> = {
   招商银行: '#a64150',
   工商银行: '#424854',

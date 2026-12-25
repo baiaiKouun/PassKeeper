@@ -83,6 +83,9 @@ fn grouped(v: &str, kind: &str) -> String {
     }
     out
 }
+fn is_bank_card(item: &V) -> bool {
+    matches!(text(&item["card"]["kind"]), "储蓄卡" | "信用卡")
+}
 fn summary(i: &V) -> V {
     let mut v = json!({"id":i["id"],"title":i["title"],"username":i["username"],"favorite":i["favorite"],"hasPassword":!text(&i["password"]).is_empty()});
     if i["copyCount"].is_u64() {
@@ -124,11 +127,13 @@ fn validate(i: &V) -> Result<()> {
         let kind = text(&c["kind"]);
         if !matches!(kind, "储蓄卡" | "信用卡" | "居民身份证" | "其他")
             || text(&c["issuer"]).trim().is_empty()
+            || (is_bank_card(i) && !text(&i["password"]).is_empty())
+            || c.get("password").is_some()
         {
             return Err("INVALID_INPUT");
         }
         let exp = text(&c["expiry"]);
-        if matches!(kind, "储蓄卡" | "信用卡")
+        if is_bank_card(i)
             && !exp.is_empty()
             && !(exp.len() == 5
                 && exp.is_ascii()
@@ -273,6 +278,9 @@ impl Vault {
             if !i["id"].is_string() || !i.is_object() {
                 return Err("CORRUPT");
             }
+            if is_bank_card(i) {
+                i["password"] = json!("");
+            }
         }
         self.items = items;
         self.protection = Some(p);
@@ -313,7 +321,7 @@ impl Vault {
                 let i = &self.items[pos];
                 let field = text(&args[1]);
                 let val = match field {
-                    "password" => &i[field],
+                    "password" if !is_bank_card(i) => &i[field],
                     "username" if i["card"].is_object() => &i[field],
                     "cvv" | "expiry" => &i["card"][field],
                     _ => return Err("INVALID_INPUT"),

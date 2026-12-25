@@ -1,15 +1,16 @@
+import { DialogFrame, DialogActions } from './DialogFrame'
 import { useState, useEffect, useMemo, useRef } from 'react'
-import { HeartButton } from './ItemViews'
-import { Tooltip } from './Tooltip'
-import { Dialog } from 'radix-ui'
-import { Eye, EyeOff, Pencil, FlipHorizontal2, X, Trash2 } from 'lucide-react'
+import { HeartButton, EntryActions } from './EntryActions'
+import { VisibilityButton } from './PasswordInput'
+import { CopyValue, HiddenValue } from './SecretDisplay'
+import { FlipHorizontal2 } from 'lucide-react'
 import {
   cardNumberText,
   type VaultItemInput,
   type CardInfo,
   type VaultItemFull,
   type VaultItemSummary
-} from '../../../shared/contracts'
+} from '../shared/contracts'
 import { CardForm } from './CardForm'
 import { bank, category, CardFace } from './CardFace'
 import { TopBar } from './TopBar'
@@ -137,33 +138,24 @@ export function CardsPage({ onFavorite, onModalChange, items, onItems, toast, on
       <div className={field === 'username' && i.username.length > 19 ? 'long-number' : undefined}>
         {field !== 'username' && <span>{label}</span>}
         {shown ? (
-          <Tooltip label={'点击复制' + label}>
-            <button
-              data-field={field}
-              className="pk-secret-plain"
-              aria-label={'点击复制' + label}
-              onClick={copy}
-            >
-              {displaySecret(field, value)}
-            </button>
-          </Tooltip>
+          <CopyValue
+            field={field}
+            label={label}
+            value={displaySecret(field, value)}
+            onCopy={copy}
+          />
         ) : field === 'username' ? (
           <span className="wallet-value">{i.username}</span>
         ) : (
-          <span className="pk-dots" aria-label={label + '已隐藏'}>
-            {Array.from({ length: 8 }, (_, n) => (
-              <i key={n} />
-            ))}
-          </span>
+          <HiddenValue label={label} />
         )}
         {!direct && !identity && (
-          <button
+          <VisibilityButton
             className="wallet-eye"
-            aria-label={(shown ? '隐藏' : '显示') + label}
-            onClick={() => toggle(i.id, field)}
-          >
-            {shown ? <EyeOff /> : <Eye />}
-          </button>
+            label={label}
+            visible={shown}
+            onToggle={() => toggle(i.id, field)}
+          />
         )}
       </div>
     )
@@ -280,7 +272,7 @@ export function CardsPage({ onFavorite, onModalChange, items, onItems, toast, on
                   {cards.map((i) => {
                     const card = i.card!
                     const hasCode = bank(card.kind) && card.hasCvv
-                    const hasPassword = card.kind !== '居民身份证' && i.hasPassword
+                    const hasPassword = card.kind === '其他' && i.hasPassword
                     const hasBack = card.hasExpiry || hasCode || hasPassword
                     const back = hasBack && flipped === i.id
                     function side(reverse: boolean) {
@@ -310,12 +302,11 @@ export function CardsPage({ onFavorite, onModalChange, items, onItems, toast, on
                             {!reverse && (
                               <div className="wallet-actions">
                                 <HeartButton item={i} onFavorite={onFavorite} />
-                                <button aria-label="编辑卡片" onClick={() => open(i, 'form')}>
-                                  <Pencil />
-                                </button>
-                                <button aria-label="删除卡片" onClick={() => open(i, 'delete')}>
-                                  <Trash2 />
-                                </button>
+                                <EntryActions
+                                  card
+                                  onEdit={() => open(i, 'form')}
+                                  onDelete={() => open(i, 'delete')}
+                                />
                               </div>
                             )}
                             <div className="wallet-secrets">
@@ -355,48 +346,30 @@ export function CardsPage({ onFavorite, onModalChange, items, onItems, toast, on
           )}
         </div>
       </div>
-      <Dialog.Root
+      <DialogFrame
         open={!!mode}
-        onOpenChange={(v) => {
-          if (!v && !busy) close()
-        }}
+        busy={busy}
+        onClose={close}
+        className={
+          mode === 'form' ? 'pk-dialog-form wallet-dialog editing' : 'pk-dialog-form wallet-dialog'
+        }
+        title={mode === 'form' ? (dialog?.item ? '编辑卡片' : '新增卡片') : '删除卡片'}
       >
-        <Dialog.Portal>
-          <Dialog.Overlay className="pk-dialog-overlay" />
-          <Dialog.Content
-            aria-describedby={undefined}
-            className={
-              'pk-dialog pk-dialog-form wallet-dialog ' + (mode === 'form' ? 'editing' : '')
-            }
-          >
-            <div className="pk-dialog-head">
-              <Dialog.Title className="pk-dialog-title">
-                {mode === 'form' ? (dialog?.item ? '编辑卡片' : '新增卡片') : '删除卡片'}
-              </Dialog.Title>
-              <Dialog.Close asChild>
-                <button className="pk-icon-btn" aria-label="关闭">
-                  <X size={18} />
-                </button>
-              </Dialog.Close>
-            </div>
-            {dialog?.mode === 'form' ? (
-              <CardForm item={dialog.item} save={change} busy={busy} />
-            ) : mode === 'delete' ? (
-              <>
-                <p>确定删除「{dialog?.item?.title}」吗？删除后无法恢复</p>
-                <footer className="pk-dialog-actions">
-                  <button className="pk-btn pk-btn-ghost" onClick={close}>
-                    取消
-                  </button>
-                  <button disabled={busy} className="pk-btn pk-btn-danger" onClick={() => change()}>
-                    删除
-                  </button>
-                </footer>
-              </>
-            ) : null}
-          </Dialog.Content>
-        </Dialog.Portal>
-      </Dialog.Root>
+        {dialog?.mode === 'form' ? (
+          <CardForm item={dialog.item} save={change} busy={busy} />
+        ) : mode === 'delete' ? (
+          <>
+            <p>确定删除「{dialog?.item?.title}」吗？删除后无法恢复</p>
+            <DialogActions
+              busy={busy}
+              danger
+              label="删除"
+              busyLabel="删除"
+              onConfirm={() => change()}
+            />
+          </>
+        ) : null}
+      </DialogFrame>
     </main>
   )
 }

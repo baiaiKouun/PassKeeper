@@ -2,12 +2,13 @@
   "name": "passkeeper",
   "version": "2.0.1",
   "private": true,
+  "type": "module",
   "description": "PassKeeper - locally encrypted, offline Windows password manager",
   "author": "PassKeeper Contributors",
   "scripts": {
-    "build": "tsc --noEmit && vite build src/renderer --outDir ../../dist --emptyOutDir",
+    "build": "tsc --noEmit && vite build",
     "dev": "cargo-local.cmd tauri dev",
-    "dev:frontend": "vite src/renderer",
+    "dev:frontend": "vite",
     "typecheck": "tsc --noEmit",
     "build:desktop": "npm run build && cargo-local.cmd build --release --features custom-protocol"
   },

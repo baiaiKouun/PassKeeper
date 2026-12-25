@@ -1,4 +1,4 @@
-export type { ViewMode } from '../../shared/contracts'
+export type { ViewMode } from './shared/contracts'
 
 export type TileTone = 'sage' | 'clay' | 'slate' | 'taupe' | 'sand' | 'plum'
 

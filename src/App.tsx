@@ -9,7 +9,7 @@ import {
   useState
 } from 'react'
 import { Plus, SearchX } from 'lucide-react'
-import { DEFAULT_SETTINGS } from '../../shared/contracts'
+import { DEFAULT_SETTINGS } from './shared/contracts'
 import type {
   AppSettings,
   BootstrapResult,
@@ -20,7 +20,7 @@ import type {
   VaultItemInput,
   VaultItemSummary,
   VaultMode
-} from '../../shared/contracts'
+} from './shared/contracts'
 import { makeSymbol, makeTone } from './lib/item'
 import type { PasswordItem, ViewMode } from './types'
 import { AddDialog } from './components/AddDialog'
@@ -28,7 +28,7 @@ import { ClosePromptDialog } from './components/ClosePromptDialog'
 import { ConfirmDialog } from './components/ConfirmDialog'
 import { ErrorScreen, LoadingScreen, UnlockScreen } from './components/BootScreens'
 import { Sidebar } from './components/Sidebar'
-import { PasswordRowView, PasswordCardView } from './components/ItemViews'
+import { PasswordEntry } from './components/ItemViews'
 import { Toast } from './components/Toast'
 import { TooltipPrimitive } from './components/Tooltip'
 import { TopBar } from './components/TopBar'
@@ -346,7 +346,6 @@ export default function App() {
     [displayItems, normalizedQuery]
   )
   const hasVisible = visibleItems.length > 0
-  const ItemView = settings.viewMode === 'cards' ? PasswordCardView : PasswordRowView
 
   const handleViewChange = (next: ViewMode) => {
     if (next === settings.viewMode) return
@@ -617,7 +616,8 @@ export default function App() {
                   <section className="pk-section" aria-label="密码列表">
                     <div className={settings.viewMode === 'cards' ? 'pk-grid' : 'pk-stack'}>
                       {visibleItems.map((item) => (
-                        <ItemView
+                        <PasswordEntry
+                          view={settings.viewMode}
                           key={item.id}
                           item={item}
                           revealed={revealed?.id === item.id}

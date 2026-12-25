@@ -173,6 +173,9 @@
 .wallet-identity > label:first-child {
   margin-top: 0;
 }
+.wallet-identity > div:not(.wallet-pair) {
+  display: flow-root;
+}
 .wallet-form label .pk-input {
   margin-top: 6px;
   display: block;
@@ -248,6 +251,10 @@
   opacity: 1;
 }
 .wallet-secrets {
+  --copy-text: currentColor;
+  --copy-hover-text: currentColor;
+  --copy-bg: #ffffff17;
+  --copy-hover-bg: #ffffff35;
   position: absolute;
   left: 7%;
   right: 5%;
@@ -283,7 +290,7 @@
   stroke-width: 1.7;
 }
 .wallet-flip:hover,
-.wallet-secrets button:hover,
+.wallet-eye:hover,
 .wallet-actions button:hover {
   background: #ffffff29;
 }
@@ -328,20 +335,13 @@
 .wallet-secrets .pk-dots {
   min-width: 56px;
 }
-:root .wallet-secrets .wallet-value,
-:root .wallet-secrets .pk-secret-plain[data-field='username'],
-:root .wallet-secrets .pk-secret-plain[data-field='password'] {
-  flex: 0 1 auto;
+.wallet-secrets .wallet-value,
+.wallet-secrets .pk-secret-plain[data-field='username'],
+.wallet-secrets .pk-secret-plain[data-field='password'] {
   text-align: left;
   white-space: break-spaces;
   overflow-wrap: anywhere;
-  word-break: normal;
-  line-height: 1.2;
-  max-height: 3.65em;
-  scrollbar-width: thin;
-  scrollbar-color: currentColor transparent;
-  padding: 0;
-  background: transparent;
+  max-height: calc(4.2em + 6px);
   font-variant-ligatures: none;
 }
 
@@ -358,26 +358,20 @@
   opacity: 0.88;
 }
 .wallet-secrets > div > span:first-child:not(.wallet-value) {
-  width: 14cqw;
+  width: max(14cqw, 3em);
+  white-space: nowrap;
   flex: none;
 }
 .wallet-secrets .wallet-value,
 .wallet-secrets .pk-secret-plain {
-  min-width: 0;
   font-family: 'Cascadia Mono', Consolas, monospace;
   font-size: clamp(12px, 4.3cqw, 15px);
   letter-spacing: 0.01em;
 }
-:root .wallet-secrets .pk-secret-plain {
-  color: inherit;
-  background: #ffffff17;
+.wallet-secrets .pk-secret-plain {
   overflow: auto;
   scrollbar-width: none;
   text-overflow: clip;
-  white-space: pre;
-}
-:root .wallet-secrets .pk-secret-plain:hover {
-  background: #ffffff35;
 }
 .wallet-choice {
   margin-top: 12px;
@@ -408,14 +402,14 @@
   }
 }
 
-.wallet-form .wallet-id-notes {
+.wallet-form .wallet-expanded-notes {
   grid-row: span 2;
-  min-height: 199px;
+  min-height: 192px;
   align-self: stretch;
   display: flex;
   flex-direction: column;
 }
-.wallet-id-notes textarea {
+.wallet-expanded-notes textarea {
   flex: 1;
 }
 

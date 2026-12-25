@@ -1,24 +1,14 @@
+import { DialogFrame, DialogActions } from './DialogFrame'
+import { PasswordInput } from './PasswordInput'
 import { useEffect, useId, useState, type FormEvent } from 'react'
-import { Dialog } from 'radix-ui'
-import {
-  ChevronDown,
-  Eye,
-  EyeOff,
-  FolderOpen,
-  LayoutGrid,
-  Monitor,
-  Moon,
-  Rows3,
-  Sun,
-  X
-} from 'lucide-react'
+import { ChevronDown, FolderOpen, LayoutGrid, Monitor, Moon, Rows3, Sun } from 'lucide-react'
 import type {
   AppSettings,
   CloseAction,
   ThemeMode,
   VaultItemSummary,
   VaultMode
-} from '../../../shared/contracts'
+} from '../shared/contracts'
 import { ConfirmDialog } from './ConfirmDialog'
 
 interface SettingsPageProps {
@@ -60,9 +50,6 @@ function MasterPasswordDialog({ open, variant, onOpenChange, onSubmit }: MasterD
   const [current, setCurrent] = useState('')
   const [next, setNext] = useState('')
   const [confirm, setConfirm] = useState('')
-  const [showCurrent, setShowCurrent] = useState(false)
-  const [showNext, setShowNext] = useState(false)
-  const [showConfirm, setShowConfirm] = useState(false)
   const [ack, setAck] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
@@ -77,9 +64,6 @@ function MasterPasswordDialog({ open, variant, onOpenChange, onSubmit }: MasterD
       setCurrent('')
       setNext('')
       setConfirm('')
-      setShowCurrent(false)
-      setShowNext(false)
-      setShowConfirm(false)
       setAck(false)
       setError(null)
       setBusy(false)
@@ -120,154 +104,84 @@ function MasterPasswordDialog({ open, variant, onOpenChange, onSubmit }: MasterD
   }
 
   return (
-    <Dialog.Root
+    <DialogFrame
       open={open}
-      onOpenChange={(value) => {
-        if (!busy) onOpenChange(value)
-      }}
+      busy={busy}
+      onClose={() => onOpenChange(false)}
+      title={isEnable ? '设置登录密码' : '修改登录密码'}
     >
-      <Dialog.Portal>
-        <Dialog.Overlay className="pk-dialog-overlay" />
-        <Dialog.Content className="pk-dialog pk-dialog-form" aria-describedby={undefined}>
-          <div className="pk-dialog-head">
-            <Dialog.Title className="pk-dialog-title">
-              {isEnable ? '设置登录密码' : '修改登录密码'}
-            </Dialog.Title>
-            <Dialog.Close asChild>
-              <button type="button" className="pk-icon-btn" aria-label="关闭">
-                <X size={17} strokeWidth={1.9} />
-              </button>
-            </Dialog.Close>
-          </div>
+      <form className="pk-form" onSubmit={handleSubmit}>
+        {isEnable ? <p className="pk-dialog-text">启用后，每次打开软件需要输入密码</p> : null}
 
-          <form className="pk-form" onSubmit={handleSubmit}>
-            {isEnable ? <p className="pk-dialog-text">启用后，每次打开软件需要输入密码</p> : null}
-
-            {!isEnable ? (
-              <div className="pk-field">
-                <label htmlFor={currentId}>当前登录密码</label>
-                <div className="pk-password-wrap">
-                  <input
-                    id={currentId}
-                    className="pk-input pk-input-password"
-                    type={showCurrent ? 'text' : 'password'}
-                    value={current}
-                    onChange={(event) => setCurrent(event.target.value)}
-                    autoComplete="current-password"
-                    spellCheck={false}
-                    autoFocus
-                  />
-                  <button
-                    type="button"
-                    className="pk-input-eye"
-                    aria-label={showCurrent ? '隐藏密码' : '显示密码'}
-                    aria-pressed={showCurrent}
-                    onClick={() => setShowCurrent((value) => !value)}
-                  >
-                    {showCurrent ? (
-                      <EyeOff size={17} strokeWidth={1.8} />
-                    ) : (
-                      <Eye size={17} strokeWidth={1.8} />
-                    )}
-                  </button>
-                </div>
-              </div>
-            ) : null}
-
-            <div className="pk-field">
-              <label htmlFor={nextId}>{isEnable ? '登录密码' : '新登录密码'}</label>
-              <div className="pk-password-wrap">
-                <input
-                  id={nextId}
-                  className="pk-input pk-input-password"
-                  type={showNext ? 'text' : 'password'}
-                  value={next}
-                  onChange={(event) => setNext(event.target.value)}
-                  placeholder="至少 8 个字符"
-                  autoComplete="new-password"
-                  spellCheck={false}
-                  autoFocus={isEnable}
-                  maxLength={256}
-                />
-                <button
-                  type="button"
-                  className="pk-input-eye"
-                  aria-label={showNext ? '隐藏密码' : '显示密码'}
-                  aria-pressed={showNext}
-                  onClick={() => setShowNext((value) => !value)}
-                >
-                  {showNext ? (
-                    <EyeOff size={17} strokeWidth={1.8} />
-                  ) : (
-                    <Eye size={17} strokeWidth={1.8} />
-                  )}
-                </button>
-              </div>
-            </div>
-
-            <div className="pk-field">
-              <label htmlFor={confirmId}>{isEnable ? '确认登录密码' : '确认新登录密码'}</label>
-              <div className="pk-password-wrap">
-                <input
-                  id={confirmId}
-                  className="pk-input pk-input-password"
-                  type={showConfirm ? 'text' : 'password'}
-                  value={confirm}
-                  onChange={(event) => setConfirm(event.target.value)}
-                  autoComplete="new-password"
-                  spellCheck={false}
-                  maxLength={256}
-                />
-                <button
-                  type="button"
-                  className="pk-input-eye"
-                  aria-label={showConfirm ? '隐藏密码' : '显示密码'}
-                  aria-pressed={showConfirm}
-                  onClick={() => setShowConfirm((value) => !value)}
-                >
-                  {showConfirm ? (
-                    <EyeOff size={17} strokeWidth={1.8} />
-                  ) : (
-                    <Eye size={17} strokeWidth={1.8} />
-                  )}
-                </button>
-              </div>
-            </div>
-
-            <label className="pk-check" htmlFor={ackId}>
-              <input
-                id={ackId}
-                type="checkbox"
-                checked={ack}
-                onChange={(event) => setAck(event.target.checked)}
+        {!isEnable ? (
+          <div className="pk-field">
+            <label htmlFor={currentId}>当前登录密码</label>
+            <div className="pk-password-wrap">
+              <PasswordInput
+                id={currentId}
+                className="pk-input pk-input-password"
+                value={current}
+                onChange={(event) => setCurrent(event.target.value)}
+                autoComplete="current-password"
+                autoFocus
               />
-              <span>
-                {isEnable
-                  ? '我已知晓：登录密码无法找回，请妥善保管'
-                  : '我已知晓：修改后旧登录密码立即失效，新登录密码无法找回'}
-              </span>
-            </label>
-
-            {error ? (
-              <p className="pk-form-error" role="alert">
-                {error}
-              </p>
-            ) : null}
-
-            <div className="pk-dialog-actions">
-              <Dialog.Close asChild>
-                <button type="button" className="pk-btn pk-btn-ghost" disabled={busy}>
-                  取消
-                </button>
-              </Dialog.Close>
-              <button type="submit" className="pk-btn pk-btn-primary" disabled={busy}>
-                {busy ? '处理中…' : isEnable ? '开启' : '保存'}
-              </button>
             </div>
-          </form>
-        </Dialog.Content>
-      </Dialog.Portal>
-    </Dialog.Root>
+          </div>
+        ) : null}
+
+        <div className="pk-field">
+          <label htmlFor={nextId}>{isEnable ? '登录密码' : '新登录密码'}</label>
+          <div className="pk-password-wrap">
+            <PasswordInput
+              id={nextId}
+              className="pk-input pk-input-password"
+              value={next}
+              onChange={(event) => setNext(event.target.value)}
+              placeholder="至少 8 个字符"
+              autoComplete="new-password"
+              autoFocus={isEnable}
+              maxLength={256}
+            />
+          </div>
+        </div>
+
+        <div className="pk-field">
+          <label htmlFor={confirmId}>{isEnable ? '确认登录密码' : '确认新登录密码'}</label>
+          <div className="pk-password-wrap">
+            <PasswordInput
+              id={confirmId}
+              className="pk-input pk-input-password"
+              value={confirm}
+              onChange={(event) => setConfirm(event.target.value)}
+              autoComplete="new-password"
+              maxLength={256}
+            />
+          </div>
+        </div>
+
+        <label className="pk-check" htmlFor={ackId}>
+          <input
+            id={ackId}
+            type="checkbox"
+            checked={ack}
+            onChange={(event) => setAck(event.target.checked)}
+          />
+          <span>
+            {isEnable
+              ? '我已知晓：登录密码无法找回，请妥善保管'
+              : '我已知晓：修改后旧登录密码立即失效，新登录密码无法找回'}
+          </span>
+        </label>
+
+        {error ? (
+          <p className="pk-form-error" role="alert">
+            {error}
+          </p>
+        ) : null}
+
+        <DialogActions busy={busy} label={isEnable ? '开启' : '保存'} />
+      </form>
+    </DialogFrame>
   )
 }
 
@@ -311,59 +225,31 @@ function DisablePasswordDialog({ open, onOpenChange, onSubmit }: DisableDialogPr
   }
 
   return (
-    <Dialog.Root
-      open={open}
-      onOpenChange={(value) => {
-        if (!busy) onOpenChange(value)
-      }}
-    >
-      <Dialog.Portal>
-        <Dialog.Overlay className="pk-dialog-overlay" />
-        <Dialog.Content className="pk-dialog pk-dialog-form" aria-describedby={undefined}>
-          <div className="pk-dialog-head">
-            <Dialog.Title className="pk-dialog-title">关闭登录密码</Dialog.Title>
-            <Dialog.Close asChild>
-              <button type="button" className="pk-icon-btn" aria-label="关闭">
-                <X size={17} strokeWidth={1.9} />
-              </button>
-            </Dialog.Close>
+    <DialogFrame open={open} busy={busy} onClose={() => onOpenChange(false)} title="关闭登录密码">
+      <form className="pk-form" onSubmit={handleSubmit}>
+        <div className="pk-field">
+          <label htmlFor={inputId}>当前登录密码</label>
+          <div className="pk-password-wrap">
+            <PasswordInput
+              id={inputId}
+              className="pk-input pk-input-password"
+              value={current}
+              onChange={(event) => setCurrent(event.target.value)}
+              autoComplete="current-password"
+              autoFocus
+            />
           </div>
+        </div>
 
-          <form className="pk-form" onSubmit={handleSubmit}>
-            <div className="pk-field">
-              <label htmlFor={inputId}>当前登录密码</label>
-              <input
-                id={inputId}
-                className="pk-input"
-                type="password"
-                value={current}
-                onChange={(event) => setCurrent(event.target.value)}
-                autoComplete="current-password"
-                spellCheck={false}
-                autoFocus
-              />
-            </div>
+        {error ? (
+          <p className="pk-form-error" role="alert">
+            {error}
+          </p>
+        ) : null}
 
-            {error ? (
-              <p className="pk-form-error" role="alert">
-                {error}
-              </p>
-            ) : null}
-
-            <div className="pk-dialog-actions">
-              <Dialog.Close asChild>
-                <button type="button" className="pk-btn pk-btn-ghost" disabled={busy}>
-                  取消
-                </button>
-              </Dialog.Close>
-              <button type="submit" className="pk-btn pk-btn-danger" disabled={busy}>
-                {busy ? '处理中…' : '确认关闭'}
-              </button>
-            </div>
-          </form>
-        </Dialog.Content>
-      </Dialog.Portal>
-    </Dialog.Root>
+        <DialogActions busy={busy} danger label="确认关闭" />
+      </form>
+    </DialogFrame>
   )
 }
 
@@ -614,19 +500,12 @@ export function SettingsPage({
           <div className="pk-settings-stack">
             <section className="pk-settings-card" aria-label="登录保护">
               <div className="pk-setting-row">
-                <span className="pk-setting-label" id="pk-login-label">
-                  设置登录密码
-                </span>
-                <button
-                  type="button"
-                  className={`pk-switch ${isPasswordMode ? 'is-on' : ''}`}
-                  role="switch"
-                  aria-checked={isPasswordMode}
-                  aria-labelledby="pk-login-label"
-                  onClick={handleLoginToggle}
-                >
-                  <span className="pk-switch-knob" aria-hidden="true" />
-                </button>
+                <span className="pk-setting-label">设置登录密码</span>
+                <SettingSwitch
+                  label="设置登录密码"
+                  checked={isPasswordMode}
+                  onToggle={handleLoginToggle}
+                />
               </div>
               {isPasswordMode ? (
                 <div className="pk-setting-row pk-setting-row-sub">

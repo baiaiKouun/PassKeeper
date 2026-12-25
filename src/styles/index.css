@@ -26,6 +26,10 @@
 :root[data-theme='dark'] {
   color-scheme: dark;
   --bg: #1b1f1c;
+  --copy-text: #cfe1d3;
+  --copy-bg: rgba(134, 177, 151, 0.12);
+  --copy-hover-text: #e0efe3;
+  --copy-hover-bg: rgba(134, 177, 151, 0.2);
   --surface: #242a25;
   --surface-hover: #2b322c;
   --surface-strong: #313a32;
@@ -658,19 +662,26 @@ input:focus-visible {
   border-radius: 50%;
 }
 
-.pk-secret-plain {
+.pk-secret-plain,
+.wallet-value {
+  flex: 0 1 auto;
+  width: fit-content;
+  min-width: 0;
   max-width: 100%;
   padding: 3px 7px;
+  line-height: 1.4;
+}
+
+.pk-secret-plain {
   overflow: hidden;
   font-family: 'Cascadia Mono', 'Cascadia Code', Consolas, monospace;
   font-size: 11.5px;
-  line-height: 1.4;
-  color: #33443a;
+  color: var(--copy-text, #33443a);
   letter-spacing: 0.01em;
   white-space: nowrap;
   text-overflow: ellipsis;
   cursor: pointer;
-  background: rgba(63, 107, 85, 0.08);
+  background: var(--copy-bg, rgba(63, 107, 85, 0.08));
   border-radius: 7px;
   transition:
     background 160ms var(--ease),
@@ -679,8 +690,8 @@ input:focus-visible {
 }
 
 .pk-secret-plain:hover {
-  color: #2c4e3e;
-  background: rgba(63, 107, 85, 0.15);
+  color: var(--copy-hover-text, #2c4e3e);
+  background: var(--copy-hover-bg, rgba(63, 107, 85, 0.15));
 }
 
 .pk-secret-plain:active {
@@ -1940,16 +1951,6 @@ input[type='password']:has(+ .pk-input-eye)::-ms-reveal {
 
 :root[data-theme='dark'] .pk-dots i {
   background: #7d8276;
-}
-
-:root[data-theme='dark'] .pk-secret-plain {
-  color: #cfe1d3;
-  background: rgba(134, 177, 151, 0.12);
-}
-
-:root[data-theme='dark'] .pk-secret-plain:hover {
-  color: #e0efe3;
-  background: rgba(134, 177, 151, 0.2);
 }
 
 :root[data-theme='dark'] .pk-action-btn {

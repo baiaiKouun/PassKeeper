@@ -6,7 +6,7 @@ import {
   VaultItemEditableSchema,
   AppSettingsPatchSchema,
   type NavigateTarget
-} from '../../shared/contracts'
+} from './shared/contracts'
 const win = getCurrentWindow()
 const call = <T,>(op: string, args: unknown[] = []): Promise<T> => invoke('request', { op, args })
 function subscribe<T>(name: string, callback: (value: T) => void) {

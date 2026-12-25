@@ -39,20 +39,28 @@ export function validCardExpiry(kind: CardInfo['kind'], expiry: string) {
   )
 }
 
-export const VaultItemEditableSchema = z.object({
-  title: z.string().trim().min(1, '请输入名称').max(120, '名称过长'),
-  card: CardSchema.refine(({ kind, expiry }) => validCardExpiry(kind, expiry)).optional(),
-  username: z.string().trim().min(1, '请输入账号').max(200, '账号过长'),
-  password: z.string().max(1024, '密码过长').default(''),
-  url: z.string().trim().max(400, '网址过长'),
-  notes: z.string().max(2000, '备注过长'),
-  icon: z
-    .string()
-    .max(MAX_ICON_DATA_URL_CHARS)
-    .refine(isValidIconDataUrl, '图标格式无效')
-    .nullable()
-    .optional()
-})
+export const VaultItemEditableSchema = z
+  .object({
+    title: z.string().trim().min(1, '请输入名称').max(120, '名称过长'),
+    card: CardSchema.refine(({ kind, expiry }) => validCardExpiry(kind, expiry)).optional(),
+    username: z.string().trim().min(1, '请输入账号').max(200, '账号过长'),
+    password: z.string().max(1024, '密码过长').default(''),
+    url: z.string().trim().max(400, '网址过长'),
+    notes: z.string().max(2000, '备注过长'),
+    icon: z
+      .string()
+      .max(MAX_ICON_DATA_URL_CHARS)
+      .refine(isValidIconDataUrl, '图标格式无效')
+      .nullable()
+      .optional()
+  })
+  .refine(
+    ({ card, password }) => !password || (card?.kind !== '储蓄卡' && card?.kind !== '信用卡'),
+    {
+      path: ['password'],
+      message: '此卡片类型不支持保存密码'
+    }
+  )
 
 export type VaultItemInput = z.input<typeof VaultItemEditableSchema>
 

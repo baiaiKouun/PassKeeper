@@ -1,6 +1,8 @@
+import { DialogActions } from './DialogFrame'
+import { PasswordInput } from './PasswordInput'
 import { useState, type FormEvent } from 'react'
-import { Dialog, Select } from 'radix-ui'
-import { Check, ChevronDown, Eye, EyeOff } from 'lucide-react'
+import { Select } from 'radix-ui'
+import { Check, ChevronDown } from 'lucide-react'
 import {
   cardKinds,
   cardNumberText,
@@ -9,7 +11,7 @@ import {
   type VaultItemInput,
   type CardInfo,
   type VaultItemFull
-} from '../../../shared/contracts'
+} from '../shared/contracts'
 import { bank, category, banks, bankNames, CardFace, type Kind } from './CardFace'
 function Choice({
   label,
@@ -83,13 +85,12 @@ export function CardForm({
   const [holder, setHolder] = useState(existingIdentity ? (item.card?.holder ?? '') : '')
   const [alias, setAlias] = useState(item?.title === issuer ? '' : (item?.title ?? ''))
   const [number, setNumber] = useState(item?.username ?? '')
-  const [password, setPassword] = useState(existingIdentity ? '' : (item?.password ?? ''))
+  const [password, setPassword] = useState(item?.card?.kind === '其他' ? item.password : '')
   const [code, setCode] = useState(item?.card?.cvv ?? '')
   const [expiryDrafts, setExpiryDrafts] = useState({
     bank: bank(kind) ? (item?.card?.expiry ?? '').replace(/^(\d{2})(\d{2})$/, '$1/$2') : '',
     other: bank(kind) ? '' : (item?.card?.expiry ?? '')
   })
-  const [visible, reveal] = useState(false)
   const [error, setError] = useState('')
   const needsIssuer = bank(kind) ? selected === '其他银行' : category(kind) !== '证件'
   const name = needsIssuer ? custom.trim() : bank(kind) ? selected : kind
@@ -109,7 +110,7 @@ export function CardForm({
       title,
       username: number.trim(),
       url: '',
-      password: identity ? (existingIdentity ? item.password : '') : password,
+      password: kind === '其他' ? password : identity && existingIdentity ? item.password : '',
       notes: read('notes'),
       card: {
         kind,
@@ -140,7 +141,6 @@ export function CardForm({
           options={cardKinds}
           value={kind}
           change={(v) => {
-            reveal(false)
             setKind(v as Kind)
             setError('')
           }}
@@ -252,49 +252,44 @@ export function CardForm({
               />
             </label>
             {bank(kind) && (
-              <label>
-                安全码
-                <input
-                  className="pk-input"
-                  type="password"
-                  name="cvv"
-                  inputMode="numeric"
-                  autoComplete="off"
-                  maxLength={3}
-                  placeholder="三位数"
-                  value={code}
-                  onChange={(e) => setCode(e.target.value)}
-                />
-              </label>
+              <div>
+                <label htmlFor="wallet-cvv">安全码</label>
+                <div className="pk-password-wrap">
+                  <PasswordInput
+                    key={kind}
+                    id="wallet-cvv"
+                    className="pk-input pk-input-password"
+                    toggleLabel="安全码"
+                    name="cvv"
+                    inputMode="numeric"
+                    autoComplete="off"
+                    maxLength={3}
+                    placeholder="三位数"
+                    value={code}
+                    onChange={(e) => setCode(e.target.value)}
+                  />
+                </div>
+              </div>
             )}
           </div>
         </div>
-        {!identity && (
+        {kind === '其他' && (
           <div>
             <label htmlFor="wallet-password">密码（可选）</label>
             <div className="pk-password-wrap">
-              <input
+              <PasswordInput
                 id="wallet-password"
                 className="pk-input pk-input-password"
                 name="password"
-                type={visible ? 'text' : 'password'}
                 autoComplete="new-password"
                 maxLength={1024}
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
               />
-              <button
-                className="pk-input-eye"
-                type="button"
-                aria-label={visible ? '隐藏密码' : '显示密码'}
-                onClick={() => reveal(!visible)}
-              >
-                {visible ? <EyeOff size={17} /> : <Eye size={17} />}
-              </button>
             </div>
           </div>
         )}
-        <label className={identity ? 'wallet-id-notes' : undefined}>
+        <label className={kind === '其他' ? undefined : 'wallet-expanded-notes'}>
           备注
           <textarea
             name="notes"
@@ -305,21 +300,13 @@ export function CardForm({
           />
         </label>
       </div>
-      <footer className="pk-dialog-actions">
+      <DialogActions busy={busy} label="保存" busyLabel="保存中…">
         {error && (
           <p role="alert" className="pk-form-error">
             {error}
           </p>
         )}
-        <Dialog.Close asChild>
-          <button type="button" className="pk-btn pk-btn-ghost">
-            取消
-          </button>
-        </Dialog.Close>
-        <button disabled={busy} className="pk-btn pk-btn-primary">
-          {busy ? '保存中…' : '保存'}
-        </button>
-      </footer>
+      </DialogActions>
     </form>
   )
 }
