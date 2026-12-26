@@ -166,7 +166,7 @@ fn hide(app: &AppHandle) {
     let id = GENERATION.fetch_add(1, SeqCst) + 1;
     let handle = app.clone();
     tauri::async_runtime::spawn(async move {
-        tokio::time::sleep(Duration::from_secs(15)).await;
+        tokio::time::sleep(Duration::from_secs(5)).await;
         if GENERATION.load(SeqCst) != id {
             return;
         }
