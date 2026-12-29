@@ -1,6 +1,6 @@
 {
   "productName": "PassKeeper",
-  "version": "2.0.1",
+  "version": "2.1.0",
   "identifier": "com.passkeeper.tauri",
   "build": {
     "beforeDevCommand": "npm run dev:frontend",

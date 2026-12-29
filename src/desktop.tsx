@@ -42,6 +42,7 @@ window.passkeeper = {
   getAutoStart: () => call('auto'),
   setAutoStart: (enabled) => call('startup', [enabled]),
   openDataFolder: () => call('folder'),
+  selectImport: () => call('select_import'),
   selectDataFolder: () => call('select'),
   changeDataLocation: (path) => call('move', [path]),
   quitApp: () => void call('exit'),

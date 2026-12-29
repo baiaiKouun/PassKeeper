@@ -43,12 +43,14 @@ export function UnlockScreen({ onUnlock }: UnlockScreenProps) {
     const result = await onUnlock(password)
     setBusy(false)
     if (!result.ok) {
-      if (result.error === 'CORRUPT') {
-        setError(
-          '无法解密密码库，请确认登录密码是否正确；如果文件损坏，请检查数据文件夹中的 vault.pkv'
-        )
-      } else {
+      if (result.error === 'WRONG_PASSWORD') {
         setError('登录密码错误，请重试')
+      } else if (result.error === 'CORRUPT' || result.error === 'vault-corrupt') {
+        setError('密码库文件可能已损坏，请检查数据文件夹中的 vault.pkv')
+      } else if (result.error === 'vault-read-failed') {
+        setError('无法读取密码库，请检查文件权限')
+      } else {
+        setError('无法打开密码库，请重试')
       }
       setPassword('')
       inputRef.current?.focus()
@@ -108,12 +110,8 @@ const ERROR_COPY: Record<string, { title: string; body: string }> = {
     body: '读取密码库文件失败。请检查数据文件夹的访问权限或磁盘状态，然后重试'
   },
   'dpapi-failed': {
-    title: '无法打开免密密码库',
-    body: '当前 Windows 账户无法解包该免密密码库。请在同一 Windows 账户下打开应用；如果更换了账户或设备，请先在原账户下开启登录密码后自行备份数据文件'
-  },
-  'dpapi-unavailable': {
-    title: '系统加密不可用',
-    body: '当前系统环境无法使用 Windows 账户保护（DPAPI），因此不能打开或创建免密密码库。请确认在正常的 Windows 用户会话中运行'
+    title: '无法打开密码库',
+    body: '请在原设备上使用原 Windows 账户打开密码库。如需迁移数据，请先在原设备上设置登录密码。'
   }
 }
 
@@ -122,8 +120,7 @@ export function ErrorScreen({ error, onOpenFolder, onQuit, onRetry }: ErrorScree
     title: '无法打开密码库',
     body: '密码库未能正常打开。请在数据文件夹中检查文件后重试'
   }
-  const Icon =
-    error === 'dpapi-failed' || error === 'dpapi-unavailable' ? ShieldAlert : TriangleAlert
+  const Icon = error === 'dpapi-failed' ? ShieldAlert : TriangleAlert
 
   return (
     <div className="pk-boot">

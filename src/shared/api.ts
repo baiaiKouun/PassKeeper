@@ -30,6 +30,7 @@ export interface PasskeeperApi {
   getAutoStart: () => Promise<boolean>
   setAutoStart: (enabled: boolean) => Promise<boolean>
   openDataFolder: () => Promise<OpResult>
+  selectImport: () => Promise<ItemsResult & { canceled?: boolean; count?: number; failed?: number }>
   selectDataFolder: () => Promise<SelectFolderResult>
   changeDataLocation: (targetDir: string) => Promise<OpResult>
   quitApp: () => void

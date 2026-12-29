@@ -28,10 +28,10 @@ export function ClosePromptDialog({
       onClose={onCancel}
       className="pk-confirm-dialog"
       showClose={false}
-      title="关闭PassKeeper？"
+      title="关闭 PassKeeper？"
     >
       <Dialog.Description className="pk-confirm-text">
-        隐藏到托盘后应用会在后台继续运行；直接关闭将退出程序
+        隐藏到托盘后，PassKeeper 将在后台继续运行
       </Dialog.Description>
       <div className="pk-dialog-footer">
         <label className="pk-check pk-close-remember" htmlFor={rememberId}>
@@ -45,7 +45,7 @@ export function ClosePromptDialog({
         </label>
         <div className="pk-dialog-actions">
           <button type="button" className="pk-btn pk-btn-ghost" onClick={() => onQuit(dontAsk)}>
-            直接关闭
+            退出程序
           </button>
           <button
             type="button"

@@ -174,6 +174,7 @@ impl Vault {
             anchor.clone()
         };
         let mut settings=read(&dir.join("settings.json")).ok().filter(V::is_object).unwrap_or(json!({"themeMode":"system","viewMode":"rows","closeAction":"ask","miniWidget":false}));
+        settings["autoFill"] = json!(settings["autoFill"] == true);
         settings["hideTray"] =
             json!(settings["miniWidget"] == true && settings["hideTray"] == true);
         Ok(Self {
@@ -192,7 +193,7 @@ impl Vault {
                 "themeMode" => matches!(text(value), "system" | "light" | "dark"),
                 "closeAction" => matches!(text(value), "tray" | "quit" | "ask"),
                 "viewMode" => matches!(text(value), "rows" | "cards"),
-                "miniWidget" | "hideTray" => value.is_boolean(),
+                "miniWidget" | "autoFill" | "hideTray" => value.is_boolean(),
                 _ => false,
             } {
                 return Err("INVALID_INPUT");
@@ -367,7 +368,6 @@ impl Vault {
             _ => (),
         }
         let mut next = self.items.clone();
-        let now = json!(chrono::Utc::now().to_rfc3339());
         match op {
             "create" | "update" => {
                 let add = op == "create";
@@ -377,7 +377,7 @@ impl Vault {
                     if next.len() >= 5000 {
                         return Err("INVALID_INPUT");
                     }
-                    json!({"id":Uuid::new_v4().to_string(),"favorite":false,"createdAt":now})
+                    json!({"id":Uuid::new_v4().to_string(),"favorite":false})
                 } else {
                     next[index()?].clone()
                 };
@@ -395,7 +395,6 @@ impl Vault {
                         }
                     }
                 }
-                item["updatedAt"] = now;
                 if add {
                     next.push(item)
                 } else {
@@ -409,7 +408,6 @@ impl Vault {
                 let value = args[1].as_bool().ok_or("INVALID_INPUT")?;
                 let mut item = next.remove(index()?);
                 item["favorite"] = json!(value);
-                item["updatedAt"] = now;
                 let pos = if value {
                     0
                 } else {
@@ -421,8 +419,19 @@ impl Vault {
             }
             _ => return Err("INVALID_INPUT"),
         }
-        save(&file, &p.write(&next)?)?;
+        self.save_items(next)
+    }
+
+    fn save_items(&mut self, next: Vec<V>) -> Result<V> {
+        let p = self.protection.as_ref().ok_or("LOCKED")?;
+        save(&self.dir.join("vault.pkv"), &p.write(&next)?)?;
         self.items = next;
         Ok(json!({"ok":true,"items":self.summaries()}))
     }
 }
+
+#[path = "autotype.rs"]
+mod autotype;
+
+#[path = "import.rs"]
+mod import;

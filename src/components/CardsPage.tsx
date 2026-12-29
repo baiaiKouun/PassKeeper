@@ -1,4 +1,5 @@
-import { DialogFrame, DialogActions } from './DialogFrame'
+import { DialogFrame } from './DialogFrame'
+import { ConfirmDialog } from './ConfirmDialog'
 import { useState, useEffect, useMemo, useRef } from 'react'
 import { HeartButton, EntryActions } from './EntryActions'
 import { VisibilityButton } from './PasswordInput'
@@ -217,6 +218,7 @@ export function CardsPage({ onFavorite, onModalChange, items, onItems, toast, on
   }
   async function change(input?: VaultItemInput) {
     if (busy || !dialog) return
+    const failure = dialog.mode === 'delete' ? '删除失败' : '保存失败'
     setBusy(true)
     try {
       const api = window.passkeeper
@@ -227,7 +229,7 @@ export function CardsPage({ onFavorite, onModalChange, items, onItems, toast, on
           ? await api.updateItem(dialog.item.id, input)
           : await api.createItem(input)
       else return
-      if (!result.ok || !result.items) return toast('操作失败')
+      if (!result.ok || !result.items) return toast(failure)
       onItems(result.items)
       if (input) {
         setQuery('')
@@ -236,7 +238,7 @@ export function CardsPage({ onFavorite, onModalChange, items, onItems, toast, on
       toast(input ? '已保存' : '已删除')
       close()
     } catch {
-      toast('操作失败')
+      toast(failure)
     } finally {
       setBusy(false)
     }
@@ -347,29 +349,28 @@ export function CardsPage({ onFavorite, onModalChange, items, onItems, toast, on
         </div>
       </div>
       <DialogFrame
-        open={!!mode}
+        open={mode === 'form'}
         busy={busy}
         onClose={close}
-        className={
-          mode === 'form' ? 'pk-dialog-form wallet-dialog editing' : 'pk-dialog-form wallet-dialog'
-        }
-        title={mode === 'form' ? (dialog?.item ? '编辑卡片' : '新增卡片') : '删除卡片'}
+        className="pk-dialog-form wallet-dialog editing"
+        title={dialog?.item ? '编辑卡片' : '新增卡片'}
       >
-        {dialog?.mode === 'form' ? (
-          <CardForm item={dialog.item} save={change} busy={busy} />
-        ) : mode === 'delete' ? (
-          <>
-            <p>确定删除「{dialog?.item?.title}」吗？删除后无法恢复</p>
-            <DialogActions
-              busy={busy}
-              danger
-              label="删除"
-              busyLabel="删除"
-              onConfirm={() => change()}
-            />
-          </>
-        ) : null}
+        {dialog?.mode === 'form' && <CardForm item={dialog.item} save={change} busy={busy} />}
       </DialogFrame>
+      <ConfirmDialog
+        open={mode === 'delete'}
+        title="删除卡片"
+        description={
+          dialog?.mode === 'delete' ? `确定删除「${dialog.item.title}」吗？删除后无法恢复` : ''
+        }
+        confirmLabel="删除"
+        danger
+        busy={busy}
+        onOpenChange={(open) => {
+          if (!open && !busy) close()
+        }}
+        onConfirm={() => void change()}
+      />
     </main>
   )
 }

@@ -292,7 +292,7 @@ export default function App() {
           setPhase('ready')
           return { ok: true }
         }
-        return { ok: false, error: result.error ?? 'WRONG_PASSWORD' }
+        return { ok: false, error: result.error ?? 'UNLOCK_FAILED' }
       } catch {
         return { ok: false, error: 'UNLOCK_FAILED' }
       }
@@ -407,7 +407,7 @@ export default function App() {
                 i.id === item.id && count > (i.copyCount ?? 0) ? { ...i, copyCount: count } : i
               )
             )
-          showToast(result.countSaved === false ? '已复制，次数暂未保存' : '已复制')
+          showToast(result.countSaved === false ? '已复制，复制次数未保存' : '已复制')
         } catch {
           showToast('复制失败')
         }
@@ -420,16 +420,17 @@ export default function App() {
     (id: string) => {
       const target = items.find((item) => item.id === id)
       if (!target) return
+      const failure = target.favorite ? '取消收藏失败' : '收藏失败'
       void (async () => {
         try {
           const result = await window.passkeeper.setFavorite(id, !target.favorite)
           if (result.ok && result.items) {
             setItems(result.items)
           } else {
-            showToast('收藏失败')
+            showToast(failure)
           }
         } catch {
-          showToast('收藏失败')
+          showToast(failure)
         }
       })()
     },
@@ -588,6 +589,7 @@ export default function App() {
               vaultPath={vaultPath}
               version={version}
               onUpdateSettings={updateSettings}
+              onItems={setItems}
               onModeChanged={handleModeChanged}
               onModalChange={setSettingsModalOpen}
               onToast={showToast}
@@ -636,7 +638,7 @@ export default function App() {
                     <div className="pk-empty-icon">
                       <SearchX size={24} strokeWidth={1.7} />
                     </div>
-                    <p className="pk-empty-text">没有匹配项</p>
+                    <p className="pk-empty-text">没有匹配的密码</p>
                     <button
                       type="button"
                       className="pk-btn pk-btn-soft"

@@ -103,7 +103,7 @@ export function CardForm({
     if (!number.trim())
       return setError('请输入' + (category(kind) === '证件' ? '证件号码' : '卡号'))
     const expiry = read('expiry').trim()
-    if (!validCardExpiry(kind, expiry)) return setError('请输入有效期（月/年）')
+    if (!validCardExpiry(kind, expiry)) return setError('请输入正确的有效期，例如 08/28')
     const cvv = bank(kind) ? code : ''
     if (cvv && !/^\d{3}$/.test(cvv)) return setError('请输入三位数字安全码')
     save({

@@ -1,6 +1,6 @@
 [package]
 name="passkeeper"
-version="2.0.1"
+version="2.1.0"
 edition="2021"
 
 [[bin]]
@@ -25,11 +25,11 @@ argon2="0.5"
 base64="0.22"
 zeroize="1"
 uuid= {version="1",features= ["v4"] }
-chrono="0.4"
 winreg="0.55"
 rfd="0.15"
 clipboard-win="5"
 windows-sys= {version="0.61",features= ["Win32_Security_Cryptography", "Win32_Foundation", "Win32_Storage_FileSystem"] }
+csv = "1.4"
 
 [profile.dev]
 debug=0

@@ -66,11 +66,7 @@ export type VaultItemInput = z.input<typeof VaultItemEditableSchema>
 
 export interface VaultItemFull extends Omit<z.output<typeof VaultItemEditableSchema>, 'icon'> {
   id: string
-  favorite: boolean
-  copyCount?: number
   icon?: string
-  createdAt: string
-  updatedAt: string
 }
 
 export interface VaultItemSummary {
@@ -119,6 +115,7 @@ const AppSettingsSchema = z.object({
   themeMode: ThemeModeSchema,
   viewMode: ViewModeSchema,
   miniWidget: z.boolean(),
+  autoFill: z.boolean(),
   hideTray: z.boolean(),
   closeAction: CloseActionSchema
 })
@@ -130,21 +127,18 @@ export const DEFAULT_SETTINGS: AppSettings = {
   themeMode: 'system',
   viewMode: 'rows',
   miniWidget: false,
+  autoFill: false,
   hideTray: false,
   closeAction: 'ask'
 }
 
 export type VaultMode = 'password' | 'dpapi'
 
-export type VaultState = 'unlocked' | 'locked' | 'error'
+type VaultState = 'unlocked' | 'locked' | 'error'
 
-export type VaultErrorCode =
-  | 'vault-corrupt'
-  | 'vault-read-failed'
-  | 'dpapi-unavailable'
-  | 'dpapi-failed'
+export type VaultErrorCode = 'vault-corrupt' | 'vault-read-failed' | 'dpapi-failed'
 
-export interface VaultStatus {
+interface VaultStatus {
   state: VaultState
   mode: VaultMode
   error?: VaultErrorCode

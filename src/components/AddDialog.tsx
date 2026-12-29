@@ -10,12 +10,8 @@ import {
   type ChangeEvent,
   type FormEvent
 } from 'react'
-import { ImagePlus, LockKeyhole, NotepadText, UserRound } from 'lucide-react'
-import {
-  isValidIconDataUrl,
-  type VaultItemFull,
-  type VaultItemInput
-} from '../shared/contracts'
+import { Globe, ImagePlus, LockKeyhole, NotepadText, UserRound } from 'lucide-react'
+import { isValidIconDataUrl, type VaultItemFull, type VaultItemInput } from '../shared/contracts'
 const CropDialog = lazy(() => import('./CropDialog').then((m) => ({ default: m.CropDialog })))
 
 interface AddDialogProps {
@@ -32,6 +28,7 @@ export function AddDialog({ open, initial, onOpenChange, onSave }: AddDialogProp
   const [title, setTitle] = useState('')
   const [username, setUsername] = useState('')
   const [password, setPassword] = useState('')
+  const [url, setUrl] = useState('')
   const titleRef = useRef<HTMLInputElement>(null)
   const [submitted, setSubmitted] = useState(false)
   const usernameRef = useRef<HTMLInputElement>(null)
@@ -50,6 +47,7 @@ export function AddDialog({ open, initial, onOpenChange, onSave }: AddDialogProp
     setTitle(initial?.title ?? '')
     setUsername(initial?.username ?? '')
     setPassword(initial?.password ?? '')
+    setUrl(initial?.url ?? '')
     setNotes(initial?.notes ?? '')
     setIcon(initial?.icon ?? null)
     setSaving(false)
@@ -72,11 +70,11 @@ export function AddDialog({ open, initial, onOpenChange, onSave }: AddDialogProp
     event.target.value = ''
     if (!file) return
     if (!ALLOWED_TYPES.includes(file.type)) {
-      setError('仅支持 PNG、JPEG 或 WebP 图片，不使用 SVG')
+      setError('仅支持 PNG、JPEG 或 WebP 图片')
       return
     }
     if (file.size > MAX_SOURCE_BYTES) {
-      setError('图片不能超过 5MB')
+      setError('图片大小不能超过 5 MB')
       return
     }
     setError(null)
@@ -86,7 +84,7 @@ export function AddDialog({ open, initial, onOpenChange, onSave }: AddDialogProp
   const handleCropConfirm = useCallback((dataUrl: string) => {
     if (!isValidIconDataUrl(dataUrl)) {
       setCropSource(null)
-      setError('处理后的图标超出大小限制，请换一张更简单的图片')
+      setError('图标过大，请重新选择')
       return
     }
     setIcon(dataUrl)
@@ -106,12 +104,29 @@ export function AddDialog({ open, initial, onOpenChange, onSave }: AddDialogProp
       field.current?.focus()
       return
     }
+    let website = url.trim()
+    if (website && website !== initial?.url) {
+      if (!website.includes('://')) website = `https://${website}`
+      try {
+        const parsed = new URL(website)
+        if (
+          parsed.protocol !== 'https:' ||
+          parsed.username ||
+          parsed.password ||
+          website.length > 400
+        )
+          throw new Error()
+      } catch {
+        setError('请输入有效的 HTTPS 网址，例如 https://github.com')
+        return
+      }
+    }
     setSaving(true)
     const success = await onSave({
       title: trimmedTitle,
       username: trimmedUsername,
       password,
-      url: initial?.url ?? '',
+      url: website,
       notes,
       icon
     })
@@ -206,6 +221,19 @@ export function AddDialog({ open, initial, onOpenChange, onSave }: AddDialogProp
                 onChange={(event) => setPassword(event.target.value)}
                 autoComplete="new-password"
                 maxLength={1024}
+              />
+            </div>
+            <div className="pk-entry-row">
+              <Globe size={18} strokeWidth={1.7} aria-hidden="true" />
+              <input
+                id="pk-add-url"
+                aria-label="关联网址"
+                placeholder="关联网址"
+                value={url}
+                onChange={(event) => setUrl(event.target.value)}
+                autoComplete="off"
+                spellCheck={false}
+                maxLength={400}
               />
             </div>
           </div>

@@ -1,7 +1,16 @@
 import { DialogFrame, DialogActions } from './DialogFrame'
 import { PasswordInput } from './PasswordInput'
 import { useEffect, useId, useState, type FormEvent } from 'react'
-import { ChevronDown, FolderOpen, LayoutGrid, Monitor, Moon, Rows3, Sun } from 'lucide-react'
+import {
+  ChevronDown,
+  FolderInput,
+  FolderOpen,
+  LayoutGrid,
+  Monitor,
+  Moon,
+  Rows3,
+  Sun
+} from 'lucide-react'
 import type {
   AppSettings,
   CloseAction,
@@ -9,7 +18,6 @@ import type {
   VaultItemSummary,
   VaultMode
 } from '../shared/contracts'
-import { ConfirmDialog } from './ConfirmDialog'
 
 interface SettingsPageProps {
   settings: AppSettings
@@ -17,6 +25,7 @@ interface SettingsPageProps {
   vaultPath: string
   version: string
   onUpdateSettings: (patch: Partial<AppSettings>) => Promise<boolean>
+  onItems: (items: VaultItemSummary[]) => void
   onModeChanged: (mode: VaultMode, items?: VaultItemSummary[]) => void
   onModalChange: (open: boolean) => void
   onToast: (message: string) => void
@@ -30,7 +39,7 @@ function mapPasswordError(code?: string): string {
       return '登录密码错误，请重试'
     case 'INVALID_PASSWORD':
       return '登录密码至少 8 个字符'
-    case 'DPAPI_UNAVAILABLE':
+    case 'DPAPI_FAILED':
       return '当前系统无法使用 Windows 账户保护'
     case 'SAVE_FAILED':
       return '保存失败，请检查磁盘空间或文件权限后重试'
@@ -84,11 +93,11 @@ function MasterPasswordDialog({ open, variant, onOpenChange, onSubmit }: MasterD
       return
     }
     if (next !== confirm) {
-      setError('两次输入的新登录密码不一致')
+      setError('两次输入的密码不一致')
       return
     }
     if (!ack) {
-      setError('请先勾选我已知晓')
+      setError('请勾选「我已知晓」')
       return
     }
     setBusy(true)
@@ -262,7 +271,7 @@ const THEME_OPTIONS: { value: ThemeMode; label: string; icon: typeof Monitor }[]
 const CLOSE_OPTIONS: { value: CloseAction; label: string }[] = [
   { value: 'ask', label: '每次询问' },
   { value: 'tray', label: '隐藏到托盘' },
-  { value: 'quit', label: '直接关闭' }
+  { value: 'quit', label: '退出程序' }
 ]
 
 interface SwitchCardProps {
@@ -396,38 +405,26 @@ export function SettingsPage({
   vaultPath,
   version,
   onUpdateSettings,
+  onItems,
   onModeChanged,
   onModalChange,
   onToast
 }: SettingsPageProps) {
   const [dialog, setDialog] = useState<DialogKind>(null)
-  const [locationDialogOpen, setLocationDialogOpen] = useState(false)
-  const [locationBusy, setLocationBusy] = useState(false)
+  const [busy, setBusy] = useState(false)
   const isPasswordMode = mode === 'password'
 
   useEffect(() => {
-    onModalChange(dialog !== null || locationDialogOpen)
-  }, [dialog, locationDialogOpen, onModalChange])
+    onModalChange(dialog !== null || busy)
+  }, [dialog, busy, onModalChange])
 
-  const handleConfirmLocation = async () => {
-    if (locationBusy) return
-    setLocationBusy(true)
+  const selectLocation = async () => {
+    if (busy) return
+    setBusy(true)
     try {
       const selection = await window.passkeeper.selectDataFolder()
       if (!selection.ok || !selection.path) {
-        setLocationBusy(false)
-        if (selection.canceled) setLocationDialogOpen(false)
-        else if (selection.error) onToast('无法选择文件夹')
-        return
-      }
-      const currentDir = vaultPath.replace(/[\\/][^\\/]+$/, '')
-      const same =
-        selection.path.replace(/[\\/]+$/, '').toLowerCase() ===
-        currentDir.replace(/[\\/]+$/, '').toLowerCase()
-      if (same) {
-        setLocationBusy(false)
-        setLocationDialogOpen(false)
-        onToast('已在当前保存位置')
+        if (!selection.canceled) onToast('无法选择文件夹')
         return
       }
       const result = await window.passkeeper.changeDataLocation(selection.path)
@@ -435,19 +432,36 @@ export function SettingsPage({
         window.location.reload()
         return
       }
-      setLocationBusy(false)
-      setLocationDialogOpen(false)
-      const message =
+      onToast(
         result.error === 'TARGET_OCCUPIED'
           ? '该文件夹中已存在数据文件，请选择其他文件夹'
           : result.error === 'SAME_LOCATION'
-            ? '已在当前保存位置'
+            ? '已是当前保存位置'
             : '修改保存位置失败，请检查文件夹权限或磁盘空间'
-      onToast(message)
+      )
     } catch {
-      setLocationBusy(false)
-      setLocationDialogOpen(false)
       onToast('修改保存位置失败')
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  const selectImport = async () => {
+    if (busy) return
+    setBusy(true)
+    try {
+      const result = await window.passkeeper.selectImport()
+      if (result.canceled) return
+      if (result.ok && result.items) onItems(result.items)
+      onToast(
+        result.failed === undefined
+          ? '成功 0 条，失败条数未知'
+          : `成功 ${result.count ?? 0} 条，失败 ${result.failed} 条`
+      )
+    } catch {
+      onToast('成功 0 条，失败条数未知')
+    } finally {
+      setBusy(false)
     }
   }
 
@@ -522,6 +536,11 @@ export function SettingsPage({
             </section>
 
             <MiniCard settings={settings} onUpdateSettings={onUpdateSettings} />
+            <SwitchCard
+              label="密码自动填充（实验性功能）"
+              checked={settings.autoFill}
+              onToggle={() => void onUpdateSettings({ autoFill: !settings.autoFill })}
+            />
             <AutoStartCard onToast={onToast} />
 
             <section className="pk-settings-card" aria-label="外观与行为">
@@ -605,9 +624,25 @@ export function SettingsPage({
                     type="button"
                     className="pk-icon-btn pk-icon-btn-sm"
                     aria-label="修改文件保存位置"
-                    onClick={() => setLocationDialogOpen(true)}
+                    disabled={busy}
+                    onClick={() => void selectLocation()}
                   >
                     <FolderOpen size={16} strokeWidth={1.8} />
+                  </button>
+                </span>
+              </div>
+              <div className="pk-setting-row">
+                <span className="pk-setting-label">导入密码</span>
+                <span className="pk-path-row">
+                  <span className="pk-setting-value">支持从 Edge/Chrome 导入 CSV 文件</span>
+                  <button
+                    type="button"
+                    className="pk-icon-btn pk-icon-btn-sm"
+                    aria-label="选择密码 CSV 文件"
+                    disabled={busy}
+                    onClick={() => void selectImport()}
+                  >
+                    <FolderInput size={16} strokeWidth={1.8} />
                   </button>
                 </span>
               </div>
@@ -636,18 +671,6 @@ export function SettingsPage({
         open={dialog === 'disable'}
         onOpenChange={(open) => setDialog(open ? 'disable' : null)}
         onSubmit={handleDisableSubmit}
-      />
-
-      <ConfirmDialog
-        open={locationDialogOpen}
-        title="修改文件保存位置"
-        description="原本的文件会迁移到新路径下"
-        confirmLabel="选择文件夹"
-        busy={locationBusy}
-        onOpenChange={(open) => {
-          if (!open && !locationBusy) setLocationDialogOpen(false)
-        }}
-        onConfirm={() => void handleConfirmLocation()}
       />
     </main>
   )

@@ -31,7 +31,7 @@ static BOUNDS: Mutex<Option<(tauri::PhysicalPosition<i32>, tauri::PhysicalSize<u
     Mutex::new(None);
 extern "C" {
     fn desktop_init(callback: extern "C" fn(i32), file: *const u16);
-    fn desktop_update(visible: bool, theme: i32) -> bool;
+    fn desktop_update(visible: bool, theme: i32, auto_fill: bool) -> bool;
     fn desktop_menu();
     fn desktop_close();
     fn desktop_activate(file: *const u16);
@@ -44,7 +44,7 @@ fn sync(settings: &V) {
         _ => 2,
     };
     static TRAY_HIDDEN: AtomicBool = AtomicBool::new(false);
-    let mini_ready = unsafe { desktop_update(visible, theme) };
+    let mini_ready = unsafe { desktop_update(visible, theme, settings["autoFill"] == true) };
     let hidden = mini_ready && settings["hideTray"] == true;
     if TRAY_HIDDEN.load(SeqCst) != hidden {
         if let Some(tray) = APP.get().and_then(|app| app.tray_by_id("main")) {
@@ -143,10 +143,10 @@ fn show(app: &AppHandle, page: &str) {
                 }
             });
         }
-        Err(error) => {
+        Err(_) => {
             rfd::MessageDialog::new()
-                .set_title("PassKeeper")
-                .set_description(error.to_string())
+                .set_title("无法打开 PassKeeper")
+                .set_description("应用界面初始化失败，请重新启动程序。")
                 .show();
         }
     }
@@ -258,8 +258,21 @@ fn dispatch(app: &AppHandle, op: &str, args: &V) -> Result<V> {
                 .spawn()
                 .map_err(|_| "OPEN_FAILED")?;
         }
+        "select_import" => {
+            let parent = app.get_webview_window("main").ok_or("OPEN_FAILED")?;
+            let Some(path) = rfd::FileDialog::new()
+                .set_parent(&parent)
+                .set_title("选择 Edge 或 Chrome 导出的密码文件")
+                .add_filter("CSV 文件", &["csv"])
+                .pick_file()
+            else {
+                return Ok(json!({"ok":false,"canceled":true}));
+            };
+            return state.lock().unwrap().import_csv(&path);
+        }
         "select" => {
             let choice = rfd::FileDialog::new()
+                .set_parent(&app.get_webview_window("main").ok_or("OPEN_FAILED")?)
                 .set_title("选择保存位置")
                 .pick_folder();
             state.lock().unwrap().selected = choice.clone();
